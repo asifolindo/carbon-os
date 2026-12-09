@@ -68,3 +68,4 @@ npm.cmd --prefix frontend run test:e2e
 - [DATABASE.md](DATABASE.md) — Relational schema, foreign key rules, migrations, and backup/restore procedures.
 - [TESTING.md](TESTING.md) — Automated test suites and browser verification results.
 - [PROJECT_STATUS.md](PROJECT_STATUS.md) — Execution log and quick-resume commands.
+# carbon-os
