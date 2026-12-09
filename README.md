@@ -69,3 +69,4 @@ npm.cmd --prefix frontend run test:e2e
 - [TESTING.md](TESTING.md) — Automated test suites and browser verification results.
 - [PROJECT_STATUS.md](PROJECT_STATUS.md) — Execution log and quick-resume commands.
 # carbon-os
+# CARBONOS
