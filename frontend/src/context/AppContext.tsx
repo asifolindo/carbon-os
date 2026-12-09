@@ -1,0 +1,293 @@
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { api, getAuthToken, setAuthToken } from '../api/client';
+import type {
+  ActiveTimerStateDto,
+  AuthResponseDto,
+  AuthUserDto,
+  NotificationReminderDto,
+  SectorDto,
+  TechnologyDto,
+  TopicSummaryDto,
+  UserSettingsDto,
+} from '../types/api';
+
+interface ToastMessage {
+  id: number;
+  text: string;
+  type: 'success' | 'error';
+}
+
+interface AppContextValue {
+  user: AuthUserDto | null;
+  authLoading: boolean;
+  settings: UserSettingsDto | null;
+  sectors: SectorDto[];
+  technologies: TechnologyDto[];
+  topics: TopicSummaryDto[];
+  notifications: NotificationReminderDto[];
+  timerState: ActiveTimerStateDto | null;
+  liveTimerSeconds: { studySeconds: number; breakSeconds: number; remainingSeconds: number };
+  inspectedTopicId: number | null;
+  isSearchOpen: boolean;
+  isTimerDrawerOpen: boolean;
+  timerDrawerTopicId: number | null;
+  dataVersion: number;
+  setInspectedTopicId: (id: number | null) => void;
+  setIsSearchOpen: (open: boolean) => void;
+  openTimerDrawer: (preselectTopicId?: number) => void;
+  closeTimerDrawer: () => void;
+  loginWithResponse: (res: AuthResponseDto) => Promise<void>;
+  logout: () => void;
+  refreshCoreData: () => Promise<void>;
+  refreshTimer: () => Promise<void>;
+  applySettingsLocally: (next: UserSettingsDto) => void;
+  notify: (text: string, type?: 'success' | 'error') => void;
+}
+
+const AppContext = createContext<AppContextValue | undefined>(undefined);
+
+export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const [user, setUser] = useState<AuthUserDto | null>(null);
+  const [authLoading, setAuthLoading] = useState(true);
+  const [settings, setSettings] = useState<UserSettingsDto | null>(null);
+  const [sectors, setSectors] = useState<SectorDto[]>([]);
+  const [technologies, setTechnologies] = useState<TechnologyDto[]>([]);
+  const [topics, setTopics] = useState<TopicSummaryDto[]>([]);
+  const [notifications, setNotifications] = useState<NotificationReminderDto[]>([]);
+  const [timerState, setTimerState] = useState<ActiveTimerStateDto | null>(null);
+  const [timerSyncedAtMs, setTimerSyncedAtMs] = useState<number>(Date.now());
+  const [nowTickMs, setNowTickMs] = useState<number>(Date.now());
+  const [inspectedTopicId, setInspectedTopicId] = useState<number | null>(null);
+  const [isSearchOpen, setIsSearchOpen] = useState(false);
+  const [isTimerDrawerOpen, setIsTimerDrawerOpen] = useState(false);
+  const [timerDrawerTopicId, setTimerDrawerTopicId] = useState<number | null>(null);
+  const [dataVersion, setDataVersion] = useState(0);
+  const [toasts, setToasts] = useState<ToastMessage[]>([]);
+
+  const openTimerDrawer = useCallback((preselectTopicId?: number) => {
+    if (preselectTopicId) {
+      setTimerDrawerTopicId(preselectTopicId);
+    }
+    setIsTimerDrawerOpen(true);
+  }, []);
+
+  const closeTimerDrawer = useCallback(() => {
+    setIsTimerDrawerOpen(false);
+  }, []);
+
+  const notify = useCallback((text: string, type: 'success' | 'error' = 'success') => {
+    const id = Date.now() + Math.floor(Math.random() * 1000);
+    setToasts((prev) => [...prev, { id, text, type }]);
+    setTimeout(() => {
+      setToasts((prev) => prev.filter((t) => t.id !== id));
+    }, 4000);
+  }, []);
+
+  const applyDomTheme = useCallback((s: UserSettingsDto) => {
+    const root = document.documentElement;
+    root.setAttribute('data-theme', s.themeMode || 'dark');
+    root.setAttribute('data-reduced-motion', String(Boolean(s.reducedMotion)));
+    root.setAttribute('data-compact', String(Boolean(s.compactMode)));
+    if (s.accentColor) {
+      root.style.setProperty('--accent', s.accentColor);
+      root.style.setProperty('--accent-strong', s.accentColor);
+      root.style.setProperty('--accent-soft', `${s.accentColor}22`);
+      root.style.setProperty('--accent-border', `${s.accentColor}5c`);
+    }
+  }, []);
+
+  const applySettingsLocally = useCallback(
+    (next: UserSettingsDto) => {
+      setSettings(next);
+      applyDomTheme(next);
+    },
+    [applyDomTheme]
+  );
+
+  const refreshTimer = useCallback(async () => {
+    if (!getAuthToken()) return;
+    try {
+      const state = await api.getTimerState();
+      setTimerState(state);
+      setTimerSyncedAtMs(Date.now());
+      setNowTickMs(Date.now());
+    } catch {
+      // ignore transient network errors
+    }
+  }, []);
+
+  const refreshCoreData = useCallback(async () => {
+    if (!getAuthToken()) return;
+    try {
+      const [s, sec, tech, top, notifs, tmr] = await Promise.all([
+        api.getSettings(),
+        api.getSectors(),
+        api.getTechnologies(),
+        api.getTopics(),
+        api.getNotifications(),
+        api.getTimerState(),
+      ]);
+      setSettings(s);
+      applyDomTheme(s);
+      setSectors(sec);
+      setTechnologies(tech);
+      setTopics(top);
+      setNotifications(notifs);
+      setTimerState(tmr);
+      setTimerSyncedAtMs(Date.now());
+      setNowTickMs(Date.now());
+      setDataVersion((v) => v + 1);
+    } catch (err) {
+      console.error('Failed to load Carbon OS core state:', err);
+    }
+  }, [applyDomTheme]);
+
+  const logout = useCallback(() => {
+    setAuthToken(null);
+    setUser(null);
+    setSectors([]);
+    setTechnologies([]);
+    setTopics([]);
+    setNotifications([]);
+    setTimerState(null);
+    setInspectedTopicId(null);
+    setIsTimerDrawerOpen(false);
+    setIsSearchOpen(false);
+  }, []);
+
+  const loginWithResponse = useCallback(
+    async (res: AuthResponseDto) => {
+      setAuthToken(res.token);
+      setUser(res.user);
+      await refreshCoreData();
+    },
+    [refreshCoreData]
+  );
+
+  // Initial session hydration from stored JWT
+  useEffect(() => {
+    let active = true;
+    const initAuth = async () => {
+      const token = getAuthToken();
+      if (!token) {
+        if (active) setAuthLoading(false);
+        return;
+      }
+      try {
+        const me = await api.getMe();
+        if (!active) return;
+        setUser(me);
+        await refreshCoreData();
+      } catch {
+        if (active) {
+          setAuthToken(null);
+          setUser(null);
+        }
+      } finally {
+        if (active) setAuthLoading(false);
+      }
+    };
+    initAuth();
+
+    const onUnauthorized = () => {
+      logout();
+    };
+    window.addEventListener('carbon-unauthorized', onUnauthorized);
+    return () => {
+      active = false;
+      window.removeEventListener('carbon-unauthorized', onUnauthorized);
+    };
+  }, [refreshCoreData, logout]);
+
+  // 1-second timestamp-derived ticker
+  useEffect(() => {
+    if (!timerState || (timerState.status !== 'Running' && timerState.status !== 'BreakRunning')) {
+      return;
+    }
+    const id = window.setInterval(() => {
+      setNowTickMs(Date.now());
+    }, 500);
+    const onVis = () => setNowTickMs(Date.now());
+    document.addEventListener('visibilitychange', onVis);
+    return () => {
+      window.clearInterval(id);
+      document.removeEventListener('visibilitychange', onVis);
+    };
+  }, [timerState]);
+
+  // Global keyboard shortcut: Ctrl+K / Cmd+K for Global Search
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        if (user) setIsSearchOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [user]);
+
+  const liveTimerSeconds = useMemo(() => {
+    if (!timerState) {
+      return { studySeconds: 0, breakSeconds: 0, remainingSeconds: 0 };
+    }
+    const deltaSec = Math.max(0, Math.floor((nowTickMs - timerSyncedAtMs) / 1000));
+    const studySeconds =
+      timerState.elapsedStudySeconds + (timerState.status === 'Running' ? deltaSec : 0);
+    const breakSeconds =
+      timerState.elapsedBreakSeconds + (timerState.status === 'BreakRunning' ? deltaSec : 0);
+    const phaseElapsed = timerState.isOnBreak ? breakSeconds : studySeconds;
+    const remainingSeconds =
+      timerState.mode === 'Stopwatch'
+        ? 0
+        : Math.max(0, timerState.targetDurationSeconds - phaseElapsed);
+
+    return { studySeconds, breakSeconds, remainingSeconds };
+  }, [timerState, nowTickMs, timerSyncedAtMs]);
+
+  return (
+    <AppContext.Provider
+      value={{
+        user,
+        authLoading,
+        settings,
+        sectors,
+        technologies,
+        topics,
+        notifications,
+        timerState,
+        liveTimerSeconds,
+        inspectedTopicId,
+        isSearchOpen,
+        isTimerDrawerOpen,
+        timerDrawerTopicId,
+        dataVersion,
+        setInspectedTopicId,
+        setIsSearchOpen,
+        openTimerDrawer,
+        closeTimerDrawer,
+        loginWithResponse,
+        logout,
+        refreshCoreData,
+        refreshTimer,
+        applySettingsLocally,
+        notify,
+      }}
+    >
+      {children}
+      <div className="toast-stack" role="status" aria-live="polite">
+        {toasts.map((t) => (
+          <div key={t.id} className={`toast-item ${t.type === 'error' ? 'error' : ''}`}>
+            {t.text}
+          </div>
+        ))}
+      </div>
+    </AppContext.Provider>
+  );
+};
+
+export function useApp(): AppContextValue {
+  const ctx = useContext(AppContext);
+  if (!ctx) throw new Error('useApp must be used inside AppProvider');
+  return ctx;
+}

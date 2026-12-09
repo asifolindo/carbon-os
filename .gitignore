@@ -1,0 +1,25 @@
+# .NET / Backend
+bin/
+obj/
+.vs/
+.nuget/
+.appdata/
+*.user
+*.suo
+appsettings.Local.json
+
+# Node / Frontend
+node_modules/
+frontend/dist/
+frontend/.vite/
+*.local
+
+# Test & coverage artifacts
+TestResults/
+coverage/
+playwright-report/
+test-results/
+
+# OS files
+.DS_Store
+Thumbs.db

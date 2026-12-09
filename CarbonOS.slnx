@@ -1,0 +1,6 @@
+<Solution>
+  <Folder Name="/backend/">
+    <Project Path="backend/CarbonOS.Api/CarbonOS.Api.csproj" />
+    <Project Path="backend/CarbonOS.Tests/CarbonOS.Tests.csproj" />
+  </Folder>
+</Solution>
