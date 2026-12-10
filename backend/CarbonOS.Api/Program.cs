@@ -7,8 +7,34 @@ using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
-var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
+var rawConnectionString = builder.Configuration["DATABASE_URL"]
+    ?? builder.Configuration.GetConnectionString("DefaultConnection")
     ?? "Server=(localdb)\\MSSQLLocalDB;Database=CarbonLearningOS;Trusted_Connection=True;MultipleActiveResultSets=true;TrustServerCertificate=True";
+
+static string NormalizePostgresConnectionString(string value)
+{
+    if (!value.StartsWith("postgres://", StringComparison.OrdinalIgnoreCase) &&
+        !value.StartsWith("postgresql://", StringComparison.OrdinalIgnoreCase))
+    {
+        return value;
+    }
+
+    var uri = new Uri(value);
+    var userInfo = uri.UserInfo.Split(':', 2);
+    var username = Uri.UnescapeDataString(userInfo[0]);
+    var password = userInfo.Length > 1 ? Uri.UnescapeDataString(userInfo[1]) : string.Empty;
+    var database = uri.AbsolutePath.TrimStart('/');
+    var port = uri.Port > 0 ? uri.Port : 5432;
+    return $"Host={uri.Host};Port={port};Database={database};Username={username};Password={password};SSL Mode=Require;Trust Server Certificate=true";
+}
+
+var isPostgres = rawConnectionString.StartsWith("postgres://", StringComparison.OrdinalIgnoreCase)
+    || rawConnectionString.StartsWith("postgresql://", StringComparison.OrdinalIgnoreCase)
+    || rawConnectionString.Contains("Host=", StringComparison.OrdinalIgnoreCase);
+
+var connectionString = isPostgres
+    ? NormalizePostgresConnectionString(rawConnectionString)
+    : rawConnectionString;
 
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ICurrentUserService, HttpContextCurrentUserService>();
@@ -18,7 +44,14 @@ builder.Services.AddDbContext<CarbonDbContext>(options =>
 {
     if (!options.IsConfigured)
     {
-        options.UseSqlServer(connectionString);
+        if (isPostgres)
+        {
+            options.UseNpgsql(connectionString);
+        }
+        else
+        {
+            options.UseSqlServer(connectionString);
+        }
     }
 });
 
@@ -82,7 +115,7 @@ if (!string.Equals(app.Configuration["SkipDatabaseInitialization"], "true", Stri
 {
     using var scope = app.Services.CreateScope();
     var db = scope.ServiceProvider.GetRequiredService<CarbonDbContext>();
-    if (db.Database.IsRelational())
+    if (db.Database.IsRelational() && !isPostgres)
     {
         await db.Database.MigrateAsync();
     }
