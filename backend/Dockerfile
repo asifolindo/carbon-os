@@ -1,12 +1,11 @@
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
 
-COPY CarbonOS.slnx NuGet.Config ./
-COPY backend/CarbonOS.Api/CarbonOS.Api.csproj backend/CarbonOS.Api/
-RUN dotnet restore backend/CarbonOS.Api/CarbonOS.Api.csproj
+COPY CarbonOS.Api/CarbonOS.Api.csproj CarbonOS.Api/
+RUN dotnet restore CarbonOS.Api/CarbonOS.Api.csproj
 
-COPY backend/CarbonOS.Api/ backend/CarbonOS.Api/
-RUN dotnet publish backend/CarbonOS.Api/CarbonOS.Api.csproj -c Release -o /app/publish --no-restore
+COPY CarbonOS.Api/ CarbonOS.Api/
+RUN dotnet publish CarbonOS.Api/CarbonOS.Api.csproj -c Release -o /app/publish --no-restore
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
 WORKDIR /app
