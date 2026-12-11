@@ -121,9 +121,9 @@ function createLuxuryStudioEnvironment(renderer: THREE.WebGLRenderer): THREE.Tex
  * Procedurally synthesizes a high-resolution 2x2 Twill 3K Carbon-Fiber Weave
  * Albedo, Tangent-Space Normal Map, and Anisotropic Roughness Map.
  */
-function createCarbonFiberTextures(maxAnisotropy: number) {
-  const size = 1024;
-  const cells = 8; // 8x8 silky macro-woven carbon tows (128px per tow -> zero sub-pixel Moiré sparkle!)
+function createCarbonFiberTextures(maxAnisotropy: number, isMobile = false) {
+  const size = isMobile ? 256 : 1024;
+  const cells = 8; // 8x8 silky macro-woven carbon tows -> zero sub-pixel Moiré sparkle!
   const cellPx = size / cells;
 
   const albedoCanvas = document.createElement('canvas');
@@ -224,8 +224,8 @@ function createCarbonFiberTextures(maxAnisotropy: number) {
  * Procedurally synthesizes a CNC-Brushed Aerospace Titanium Normal + Roughness Map
  * with subtle radial lathe micro-grooves.
  */
-function createBrushedMetalNormalMap(maxAnisotropy: number): THREE.CanvasTexture {
-  const size = 256;
+function createBrushedMetalNormalMap(maxAnisotropy: number, isMobile = false): THREE.CanvasTexture {
+  const size = isMobile ? 128 : 256;
   const canvas = document.createElement('canvas');
   canvas.width = size;
   canvas.height = size;
@@ -345,13 +345,16 @@ export const NeuralCoreCanvas: React.FC = () => {
     const canvas = canvasRef.current;
     if (!canvas) return;
 
+    const isMobileGpu =
+      window.matchMedia?.('(pointer: coarse)').matches || (window.innerWidth || 1440) <= 860;
+
     let renderer: THREE.WebGLRenderer;
     try {
       renderer = new THREE.WebGLRenderer({
         canvas,
-        antialias: true,
+        antialias: !isMobileGpu,
         alpha: false,
-        powerPreference: 'high-performance',
+        powerPreference: isMobileGpu ? 'default' : 'high-performance',
       });
     } catch {
       return;
@@ -363,7 +366,8 @@ export const NeuralCoreCanvas: React.FC = () => {
     });
 
     const { w: initW, h: initH } = getSize();
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const maxDpr = isMobileGpu ? 1.15 : 2;
+    const dpr = Math.min(window.devicePixelRatio || 1, maxDpr);
     renderer.setPixelRatio(dpr);
     renderer.setSize(initW, initH);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -381,23 +385,27 @@ export const NeuralCoreCanvas: React.FC = () => {
     camera.position.set(0, 0, 9.2);
     scene.add(camera);
 
-    // Post-processing: RenderPass -> Thresholded UnrealBloomPass -> ACES OutputPass
-    const composer = new EffectComposer(renderer);
-    composer.setPixelRatio(dpr);
-    composer.setSize(initW, initH);
-    const renderPass = new RenderPass(scene, camera);
-    composer.addPass(renderPass);
+    // Post-processing on desktop GPUs; direct single-pass render on mobile GPUs for 60fps & cool battery
+    let composer: EffectComposer | null = null;
+    let bloomPass: UnrealBloomPass | null = null;
+    if (!isMobileGpu) {
+      composer = new EffectComposer(renderer);
+      composer.setPixelRatio(dpr);
+      composer.setSize(initW, initH);
+      const renderPass = new RenderPass(scene, camera);
+      composer.addPass(renderPass);
 
-    const bloomPass = new UnrealBloomPass(
-      new THREE.Vector2(initW, initH),
-      0.28, // subtle cinema lens halation
-      0.48,
-      1.08  // strict HDR threshold: only emissive neural pulses bloom, metals/carbon stay razor-sharp!
-    );
-    composer.addPass(bloomPass);
+      bloomPass = new UnrealBloomPass(
+        new THREE.Vector2(initW, initH),
+        0.28, // subtle cinema lens halation
+        0.48,
+        1.08  // strict HDR threshold: only emissive neural pulses bloom, metals/carbon stay razor-sharp!
+      );
+      composer.addPass(bloomPass);
 
-    const outputPass = new OutputPass();
-    composer.addPass(outputPass);
+      const outputPass = new OutputPass();
+      composer.addPass(outputPass);
+    }
 
     // Physical Key, Rim & Internal Accent Lights
     const keyLight = new THREE.DirectionalLight(0xf6f9ff, 1.85);
@@ -451,9 +459,9 @@ export const NeuralCoreCanvas: React.FC = () => {
     scene.add(starField);
 
     // 2. PBR MATERIALS (3K Carbon-Fiber Clearcoat, Brushed Aerospace Titanium, Dark Chrome, Optical Diamond Crystal)
-    const maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
-    const cfTex = createCarbonFiberTextures(maxAniso);
-    const brushedNormal = createBrushedMetalNormalMap(maxAniso);
+    const maxAniso = Math.min(isMobileGpu ? 2 : 8, renderer.capabilities.getMaxAnisotropy());
+    const cfTex = createCarbonFiberTextures(maxAniso, isMobileGpu);
+    const brushedNormal = createBrushedMetalNormalMap(maxAniso, isMobileGpu);
 
     const carbonFiberMat = new THREE.MeshPhysicalMaterial({
       map: cfTex.albedo,
@@ -497,19 +505,21 @@ export const NeuralCoreCanvas: React.FC = () => {
     });
 
     const diamondCrystalMat = new THREE.MeshPhysicalMaterial({
-      color: new THREE.Color(0xeafdf5),
-      metalness: 0.0,
-      roughness: 0.03,
-      transmission: 0.93,
+      color: new THREE.Color(isMobileGpu ? 0x2fd38a : 0xeafdf5),
+      metalness: isMobileGpu ? 0.15 : 0.0,
+      roughness: 0.04,
+      transmission: isMobileGpu ? 0 : 0.93,
+      transparent: isMobileGpu,
+      opacity: isMobileGpu ? 0.42 : 1.0,
       ior: 2.38, // optical diamond refractive index
       thickness: 2.2,
       attenuationColor: new THREE.Color(0x115e46),
       attenuationDistance: 1.9,
-      iridescence: 0.65,
+      iridescence: isMobileGpu ? 0.35 : 0.65,
       iridescenceIOR: 1.7,
       clearcoat: 1.0,
       clearcoatRoughness: 0.02,
-      envMapIntensity: 2.4,
+      envMapIntensity: isMobileGpu ? 1.8 : 2.4,
       flatShading: true,
     });
 
@@ -862,19 +872,25 @@ export const NeuralCoreCanvas: React.FC = () => {
 
     const onResize = () => {
       const { w, h } = getSize();
-      const nextDpr = Math.min(window.devicePixelRatio || 1, 2);
+      const nextDpr = Math.min(window.devicePixelRatio || 1, maxDpr);
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
       renderer.setPixelRatio(nextDpr);
       renderer.setSize(w, h);
-      composer.setPixelRatio(nextDpr);
-      composer.setSize(w, h);
-      bloomPass.setSize(w, h);
+      if (composer && bloomPass) {
+        composer.setPixelRatio(nextDpr);
+        composer.setSize(w, h);
+        bloomPass.setSize(w, h);
+      }
     };
     window.addEventListener('resize', onResize);
 
     const animate = (now: number) => {
       rafId = window.requestAnimationFrame(animate);
+      if (document.hidden) {
+        lastTime = now;
+        return;
+      }
       const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
       lastTime = now;
 
@@ -967,7 +983,11 @@ export const NeuralCoreCanvas: React.FC = () => {
       haloPlane.quaternion.copy(camera.quaternion);
       starField.rotation.y = curP * 0.12 + clockTime * 0.006;
 
-      composer.render();
+      if (composer) {
+        composer.render();
+      } else {
+        renderer.render(scene, camera);
+      }
     };
 
     rafId = window.requestAnimationFrame(animate);
@@ -975,7 +995,7 @@ export const NeuralCoreCanvas: React.FC = () => {
     return () => {
       window.cancelAnimationFrame(rafId);
       window.removeEventListener('resize', onResize);
-      composer.dispose();
+      composer?.dispose();
       studioEnv.dispose();
       cfTex.albedo.dispose();
       cfTex.normal.dispose();

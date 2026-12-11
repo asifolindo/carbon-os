@@ -460,7 +460,7 @@ export const HiveMindPage: React.FC<{
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    const dpr = window.devicePixelRatio || 1;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const width = canvas.clientWidth;
     const height = canvas.clientHeight;
     if (canvas.width !== Math.floor(width * dpr) || canvas.height !== Math.floor(height * dpr)) {
@@ -468,12 +468,13 @@ export const HiveMindPage: React.FC<{
       canvas.height = Math.floor(height * dpr);
     }
 
-    const posNodes = computePositionedNodes(width, height);
+    const virtualWidth = Math.max(width, 860);
+    const posNodes = computePositionedNodes(virtualWidth, height);
     positionedNodesRef.current = posNodes;
     const nodeById = new Map(posNodes.map((n) => [n.id, n]));
 
-    const startPt = { x: START_ANCHOR.nx * width, y: START_ANCHOR.ny * height };
-    const goalPt = { x: GOAL_ANCHOR.nx * width, y: GOAL_ANCHOR.ny * height };
+    const startPt = { x: START_ANCHOR.nx * virtualWidth, y: START_ANCHOR.ny * height };
+    const goalPt = { x: GOAL_ANCHOR.nx * virtualWidth, y: GOAL_ANCHOR.ny * height };
 
     const isLight = document.documentElement.getAttribute('data-theme') === 'light';
 
@@ -803,7 +804,7 @@ export const HiveMindPage: React.FC<{
     const canvas = canvasRef.current;
     if (!canvas) return;
 
-    const findHitNode = (clientX: number, clientY: number): PositionedNode | null => {
+    const findHitNode = (clientX: number, clientY: number, isTouch = false): PositionedNode | null => {
       const rect = canvas.getBoundingClientRect();
       const sx = clientX - rect.left;
       const sy = clientY - rect.top;
@@ -812,7 +813,7 @@ export const HiveMindPage: React.FC<{
       const wy = (sy - ty) / k;
 
       let closest: PositionedNode | null = null;
-      let bestDist = 17;
+      let bestDist = isTouch ? 24 : 17;
       for (const n of positionedNodesRef.current) {
         const d = Math.hypot(wx - n.x, wy - n.y);
         if (d <= bestDist) {
@@ -824,7 +825,7 @@ export const HiveMindPage: React.FC<{
     };
 
     const zoomBehavior = zoom<HTMLCanvasElement, unknown>()
-      .scaleExtent([0.65, 2.8])
+      .scaleExtent([0.42, 2.8])
       .filter((event) => {
         // Don't hijack normal page wheel scroll unless Ctrl/Meta is held or user drags/buttons
         if (event.type === 'wheel') {
@@ -867,11 +868,12 @@ export const HiveMindPage: React.FC<{
     };
 
     const onPointerUp = (e: PointerEvent) => {
+      const isTouch = e.pointerType === 'touch';
       const moved = downPos ? Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y) : 99;
       downPos = null;
-      if (moved > 5) return;
+      if (moved > (isTouch ? 14 : 5)) return;
 
-      const hit = findHitNode(e.clientX, e.clientY);
+      const hit = findHitNode(e.clientX, e.clientY, isTouch);
       if (hit) {
         setSelectedNodeId(hit.id);
         setInspectedTopicId(hit.id);
@@ -951,7 +953,7 @@ export const HiveMindPage: React.FC<{
 
       {/* FULL-BLEED `shortest_path()` CONSTELLATION STAGE */}
       <div
-        className="glass-card"
+        className="glass-card hivemind-stage"
         style={{
           padding: 0,
           position: 'relative',
@@ -961,15 +963,9 @@ export const HiveMindPage: React.FC<{
           border: '1px solid var(--line-strong)',
         }}
       >
-        <canvas
-          ref={canvasRef}
-          data-testid="hivemind-canvas"
-          aria-label="Interactive Hive Mind Shortest Path Knowledge Constellation"
-          style={{ width: '100%', height: 650, display: 'block' }}
-        />
-
         {/* TOP-LEFT EDITORIAL OVERLAY: Eyebrow + `shortest_path()` + Track Description */}
         <div
+          className="hivemind-overlay-tl"
           style={{
             position: 'absolute',
             top: 26,
@@ -1017,6 +1013,7 @@ export const HiveMindPage: React.FC<{
 
         {/* TOP-RIGHT TRACK SWITCHER PILLS (Exact Reference Layout) */}
         <div
+          className="hivemind-overlay-tr"
           style={{
             position: 'absolute',
             top: 22,
@@ -1070,8 +1067,17 @@ export const HiveMindPage: React.FC<{
           })}
         </div>
 
+        <canvas
+          ref={canvasRef}
+          className="hivemind-canvas-el"
+          data-testid="hivemind-canvas"
+          aria-label="Interactive Hive Mind Shortest Path Knowledge Constellation"
+          style={{ width: '100%', height: 650, display: 'block' }}
+        />
+
         {/* BOTTOM-LEFT TRACK SUMMARY CARD (Exact Reference Placement & Structure) */}
         <div
+          className="hivemind-overlay-bl"
           style={{
             position: 'absolute',
             bottom: 20,
@@ -1194,7 +1200,7 @@ export const HiveMindPage: React.FC<{
 
         {/* BOTTOM-RIGHT MINIMAL FLOATING UTILITY CAPSULE (Search, Connect, Gaps, Zoom) */}
         <div
-          className="flex-row"
+          className="flex-row hivemind-overlay-br"
           style={{
             position: 'absolute',
             bottom: 20,

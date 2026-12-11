@@ -3,10 +3,14 @@ import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   Bell,
   Download,
+  Home,
+  Layers,
+  LayoutGrid,
   LogOut,
   Menu,
   Pause,
   Play,
+  RotateCcw,
   Search,
   Settings,
   Timer,
@@ -218,18 +222,7 @@ export const AppShell: React.FC = () => {
                 </button>
 
                 {notifOpen && (
-                  <div
-                    className="glass-card"
-                    style={{
-                      position: 'absolute',
-                      right: 0,
-                      top: 'calc(100% + 12px)',
-                      width: 340,
-                      zIndex: 80,
-                      background: 'var(--bg-surface-solid)',
-                      padding: 18,
-                    }}
-                  >
+                  <div className="glass-card notif-popover">
                     <div className="flex-between" style={{ marginBottom: 12 }}>
                       <span className="stat-label" style={{ color: 'var(--ink)' }}>
                         Active Signals ({notifications.length})
@@ -278,7 +271,7 @@ export const AppShell: React.FC = () => {
               {installPromptEvent && (
                 <button
                   type="button"
-                  className="cmd-pill"
+                  className="cmd-pill desktop-only-pill"
                   onClick={handleInstallPwa}
                   aria-label="Install Carbon OS App"
                   title="Install Carbon OS as a standalone desktop/mobile app"
@@ -292,7 +285,7 @@ export const AppShell: React.FC = () => {
               <NavLink
                 to="/settings"
                 aria-label="Settings & Backup"
-                className={({ isActive }) => `icon-pill ${isActive ? 'active' : ''}`}
+                className={({ isActive }) => `icon-pill desktop-only-pill ${isActive ? 'active' : ''}`}
                 title="Settings & Backup"
               >
                 <Settings size={15} />
@@ -300,7 +293,7 @@ export const AppShell: React.FC = () => {
 
               <button
                 type="button"
-                className="icon-pill"
+                className="icon-pill desktop-only-pill"
                 onClick={logout}
                 aria-label="Sign out"
                 title={user ? `Signed in as ${user.displayName} — Click to sign out` : 'Sign out'}
@@ -323,12 +316,71 @@ export const AppShell: React.FC = () => {
         <main className={`page-content ${isOverview ? 'overview-bleed' : ''}`}>
           <Outlet />
         </main>
+
+        {/* Native-Style Floating Mobile Bottom Thumb Dock (<= 820px) */}
+        <nav className="mobile-bottom-dock" aria-label="Mobile Quick Navigation">
+          <NavLink
+            to="/"
+            end
+            className={({ isActive }) => `mobile-dock-item ${isActive ? 'active' : ''}`}
+          >
+            <Home size={18} />
+            <span>Home</span>
+          </NavLink>
+
+          <NavLink
+            to="/timer"
+            className={({ isActive }) => `mobile-dock-item ${isActive ? 'active' : ''}`}
+          >
+            <span className="mobile-dock-icon-wrap">
+              <Timer size={18} />
+              {isTimerActive && <span className="mobile-dock-pip accent" />}
+            </span>
+            <span>Timer</span>
+          </NavLink>
+
+          <NavLink
+            to="/topics"
+            className={({ isActive }) => `mobile-dock-item ${isActive ? 'active' : ''}`}
+          >
+            <Layers size={18} />
+            <span>Topics</span>
+          </NavLink>
+
+          <NavLink
+            to="/review"
+            className={({ isActive }) => `mobile-dock-item ${isActive ? 'active' : ''}`}
+          >
+            <span className="mobile-dock-icon-wrap">
+              <RotateCcw size={18} />
+              {dueRevisionsCount > 0 && <span className="mobile-dock-pip danger" />}
+            </span>
+            <span>Review</span>
+          </NavLink>
+
+          <button
+            type="button"
+            className={`mobile-dock-item ${
+              mobileMenuOpen ||
+              ['/roadmap', '/notebook', '/projects', '/analytics', '/settings'].includes(
+                location.pathname
+              )
+                ? 'active'
+                : ''
+            }`}
+            onClick={() => setMobileMenuOpen((v) => !v)}
+            aria-label="More sections and account settings"
+          >
+            <LayoutGrid size={18} />
+            <span>More</span>
+          </button>
+        </nav>
       </div>
 
       {/* Responsive Mobile / Tablet Navigation Sheet */}
       {mobileMenuOpen && (
         <div className="mobile-nav-sheet" role="dialog" aria-modal="true" aria-label="Navigation Menu">
-          <div className="flex-between" style={{ marginBottom: 12 }}>
+          <div className="flex-between" style={{ marginBottom: 8 }}>
             <span className="brand-link">
               <span className="brand-prism">▲</span> CARBON OS
             </span>
@@ -341,6 +393,22 @@ export const AppShell: React.FC = () => {
               <X size={16} />
             </button>
           </div>
+
+          {user && (
+            <div
+              style={{
+                padding: '12px 16px',
+                borderRadius: 14,
+                border: '1px solid var(--line)',
+                background: 'rgba(255, 255, 255, 0.03)',
+                marginBottom: 6,
+              }}
+            >
+              <div style={{ fontWeight: 700, fontSize: 14 }}>{user.displayName}</div>
+              <div style={{ fontSize: 12, color: 'var(--muted)' }}>{user.email}</div>
+            </div>
+          )}
+
           {PRIMARY_NAV.map((item) => (
             <NavLink
               key={item.to}
@@ -350,9 +418,15 @@ export const AppShell: React.FC = () => {
               className={({ isActive }) => `dock-link ${isActive ? 'active' : ''}`}
               style={{ fontSize: 15, padding: '12px 16px' }}
             >
-              {item.ariaLabel}
+              <span>{item.ariaLabel}</span>
+              {item.to === '/review' && dueRevisionsCount > 0 && (
+                <span className="badge" style={{ marginLeft: 'auto' }}>
+                  {dueRevisionsCount} due
+                </span>
+              )}
             </NavLink>
           ))}
+
           <button
             type="button"
             className="dock-link"
@@ -369,16 +443,63 @@ export const AppShell: React.FC = () => {
               openTimerDrawer();
             }}
           >
-            Focus Timer
+            Quick Focus Timer Drawer
           </button>
+
+          {installPromptEvent && (
+            <button
+              type="button"
+              className="dock-link"
+              style={{
+                fontSize: 15,
+                padding: '12px 16px',
+                background: 'rgba(93, 240, 168, 0.09)',
+                border: '1px solid rgba(93, 240, 168, 0.26)',
+                color: 'var(--accent)',
+                textAlign: 'left',
+                cursor: 'pointer',
+              }}
+              onClick={() => {
+                setMobileMenuOpen(false);
+                handleInstallPwa();
+              }}
+            >
+              <Download size={16} />
+              <span>Install Carbon OS App</span>
+            </button>
+          )}
+
           <NavLink
             to="/settings"
             aria-label="Settings & Backup"
             className={({ isActive }) => `dock-link ${isActive ? 'active' : ''}`}
             style={{ fontSize: 15, padding: '12px 16px' }}
           >
-            Settings & Backup
+            <Settings size={16} />
+            <span>Settings & Backup</span>
           </NavLink>
+
+          <button
+            type="button"
+            className="dock-link"
+            style={{
+              fontSize: 15,
+              padding: '12px 16px',
+              background: 'rgba(255, 107, 136, 0.08)',
+              border: '1px solid rgba(255, 107, 136, 0.24)',
+              color: 'var(--danger)',
+              textAlign: 'left',
+              cursor: 'pointer',
+              marginTop: 6,
+            }}
+            onClick={() => {
+              setMobileMenuOpen(false);
+              logout();
+            }}
+          >
+            <LogOut size={16} />
+            <span>Sign Out</span>
+          </button>
         </div>
       )}
 

@@ -10,11 +10,13 @@ import Lenis from 'lenis';
 export function useAscendMotion(reducedMotion = false) {
   const location = useLocation();
 
-  // 1. Lenis Smooth Scroll
+  // 1. Lenis Smooth Scroll (desktop fine-pointer only; mobile uses native 60/120Hz OS touch inertia)
   useEffect(() => {
     const prefersReduced =
       reducedMotion || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    if (prefersReduced) return;
+    const isTouchOrMobile =
+      window.matchMedia?.('(pointer: coarse)').matches || window.innerWidth <= 900;
+    if (prefersReduced || isTouchOrMobile) return;
 
     const lenis = new Lenis({
       duration: 1.12,
