@@ -36,6 +36,8 @@ export const StudyTimerPage: React.FC = () => {
     liveTimerSeconds,
     dataVersion,
     refreshTimer,
+    pauseTimerInstant,
+    resumeTimerInstant,
     refreshCoreData,
     setInspectedTopicId,
     notify,
@@ -199,16 +201,11 @@ export const StudyTimerPage: React.FC = () => {
     }
   };
 
-  const handlePauseResume = async () => {
-    try {
-      if (isRunning) {
-        await api.pauseTimer();
-      } else {
-        await api.resumeTimer();
-      }
-      await refreshTimer();
-    } catch (err: any) {
-      notify(err.message, 'error');
+  const handlePauseResume = () => {
+    if (isRunning) {
+      void pauseTimerInstant();
+    } else {
+      void resumeTimerInstant();
     }
   };
 

@@ -60,6 +60,19 @@ public class StudyTimerService
             elapsedBreak += delta;
         }
 
+        // Never count past the target duration in Countdown or Pomodoro phases
+        if (row.Mode != TimerMode.Stopwatch)
+        {
+            if (!row.IsOnBreak)
+            {
+                elapsedStudy = Math.Min(elapsedStudy, row.TargetDurationSeconds);
+            }
+            else
+            {
+                elapsedBreak = Math.Min(elapsedBreak, row.TargetDurationSeconds);
+            }
+        }
+
         var phaseElapsed = row.IsOnBreak ? elapsedBreak : elapsedStudy;
         var remaining = row.Mode == TimerMode.Stopwatch
             ? 0
@@ -148,7 +161,8 @@ public class StudyTimerService
 
         if (row.Status == TimerRunStatus.Running && row.LastResumedAtUtc.HasValue)
         {
-            row.AccumulatedStudySeconds += Math.Max(0, (int)Math.Floor((now - row.LastResumedAtUtc.Value).TotalSeconds));
+            var nextStudy = row.AccumulatedStudySeconds + Math.Max(0, (int)Math.Floor((now - row.LastResumedAtUtc.Value).TotalSeconds));
+            row.AccumulatedStudySeconds = row.Mode == TimerMode.Stopwatch ? nextStudy : Math.Min(nextStudy, row.TargetDurationSeconds);
             row.LastResumedAtUtc = null;
             row.Status = TimerRunStatus.Paused;
             row.UpdatedAtUtc = now;
@@ -156,7 +170,8 @@ public class StudyTimerService
         }
         else if (row.Status == TimerRunStatus.BreakRunning && row.LastResumedAtUtc.HasValue)
         {
-            row.AccumulatedBreakSeconds += Math.Max(0, (int)Math.Floor((now - row.LastResumedAtUtc.Value).TotalSeconds));
+            var nextBreak = row.AccumulatedBreakSeconds + Math.Max(0, (int)Math.Floor((now - row.LastResumedAtUtc.Value).TotalSeconds));
+            row.AccumulatedBreakSeconds = row.Mode == TimerMode.Stopwatch ? nextBreak : Math.Min(nextBreak, row.TargetDurationSeconds);
             row.LastResumedAtUtc = null;
             row.Status = TimerRunStatus.BreakPaused;
             row.UpdatedAtUtc = now;
@@ -198,14 +213,16 @@ public class StudyTimerService
             throw new InvalidOperationException("Cannot switch Pomodoro phase while timer is idle.");
         }
 
-        // Bank current elapsed time
+        // Bank current elapsed time (capped to target duration for timed modes)
         if (row.Status == TimerRunStatus.Running && row.LastResumedAtUtc.HasValue)
         {
-            row.AccumulatedStudySeconds += Math.Max(0, (int)Math.Floor((now - row.LastResumedAtUtc.Value).TotalSeconds));
+            var nextStudy = row.AccumulatedStudySeconds + Math.Max(0, (int)Math.Floor((now - row.LastResumedAtUtc.Value).TotalSeconds));
+            row.AccumulatedStudySeconds = row.Mode == TimerMode.Stopwatch ? nextStudy : Math.Min(nextStudy, row.TargetDurationSeconds);
         }
         else if (row.Status == TimerRunStatus.BreakRunning && row.LastResumedAtUtc.HasValue)
         {
-            row.AccumulatedBreakSeconds += Math.Max(0, (int)Math.Floor((now - row.LastResumedAtUtc.Value).TotalSeconds));
+            var nextBreak = row.AccumulatedBreakSeconds + Math.Max(0, (int)Math.Floor((now - row.LastResumedAtUtc.Value).TotalSeconds));
+            row.AccumulatedBreakSeconds = row.Mode == TimerMode.Stopwatch ? nextBreak : Math.Min(nextBreak, row.TargetDurationSeconds);
         }
 
         if (!row.IsOnBreak)

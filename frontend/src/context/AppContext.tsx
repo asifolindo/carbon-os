@@ -41,6 +41,8 @@ interface AppContextValue {
   logout: () => void;
   refreshCoreData: () => Promise<void>;
   refreshTimer: () => Promise<void>;
+  pauseTimerInstant: () => Promise<void>;
+  resumeTimerInstant: () => Promise<void>;
   applySettingsLocally: (next: UserSettingsDto) => void;
   notify: (text: string, type?: 'success' | 'error') => void;
 }
@@ -233,10 +235,19 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       return { studySeconds: 0, breakSeconds: 0, remainingSeconds: 0 };
     }
     const deltaSec = Math.max(0, Math.floor((nowTickMs - timerSyncedAtMs) / 1000));
-    const studySeconds =
+    let studySeconds =
       timerState.elapsedStudySeconds + (timerState.status === 'Running' ? deltaSec : 0);
-    const breakSeconds =
+    let breakSeconds =
       timerState.elapsedBreakSeconds + (timerState.status === 'BreakRunning' ? deltaSec : 0);
+
+    if (timerState.mode !== 'Stopwatch') {
+      if (!timerState.isOnBreak) {
+        studySeconds = Math.min(studySeconds, timerState.targetDurationSeconds);
+      } else {
+        breakSeconds = Math.min(breakSeconds, timerState.targetDurationSeconds);
+      }
+    }
+
     const phaseElapsed = timerState.isOnBreak ? breakSeconds : studySeconds;
     const remainingSeconds =
       timerState.mode === 'Stopwatch'
@@ -245,6 +256,59 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     return { studySeconds, breakSeconds, remainingSeconds };
   }, [timerState, nowTickMs, timerSyncedAtMs]);
+
+  const pauseTimerInstant = useCallback(async () => {
+    if (!timerState || (timerState.status !== 'Running' && timerState.status !== 'BreakRunning')) {
+      return;
+    }
+    const previous = timerState;
+    const now = Date.now();
+    setTimerState({
+      ...timerState,
+      status: timerState.isOnBreak ? 'BreakPaused' : 'Paused',
+      elapsedStudySeconds: liveTimerSeconds.studySeconds,
+      elapsedBreakSeconds: liveTimerSeconds.breakSeconds,
+      remainingSeconds: liveTimerSeconds.remainingSeconds,
+    });
+    setTimerSyncedAtMs(now);
+    setNowTickMs(now);
+
+    try {
+      const serverState = await api.pauseTimer();
+      setTimerState(serverState);
+      const synced = Date.now();
+      setTimerSyncedAtMs(synced);
+      setNowTickMs(synced);
+    } catch (err: any) {
+      setTimerState(previous);
+      notify(err?.message || 'Failed to pause timer', 'error');
+    }
+  }, [timerState, liveTimerSeconds, notify]);
+
+  const resumeTimerInstant = useCallback(async () => {
+    if (!timerState || (timerState.status !== 'Paused' && timerState.status !== 'BreakPaused')) {
+      return;
+    }
+    const previous = timerState;
+    const now = Date.now();
+    setTimerState({
+      ...timerState,
+      status: timerState.isOnBreak ? 'BreakRunning' : 'Running',
+    });
+    setTimerSyncedAtMs(now);
+    setNowTickMs(now);
+
+    try {
+      const serverState = await api.resumeTimer();
+      setTimerState(serverState);
+      const synced = Date.now();
+      setTimerSyncedAtMs(synced);
+      setNowTickMs(synced);
+    } catch (err: any) {
+      setTimerState(previous);
+      notify(err?.message || 'Failed to resume timer', 'error');
+    }
+  }, [timerState, notify]);
 
   // Live countdown/stopwatch in browser tab title across all tabs
   useEffect(() => {
@@ -292,6 +356,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         logout,
         refreshCoreData,
         refreshTimer,
+        pauseTimerInstant,
+        resumeTimerInstant,
         applySettingsLocally,
         notify,
       }}

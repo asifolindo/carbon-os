@@ -51,7 +51,8 @@ export const AppShell: React.FC = () => {
     openTimerDrawer,
     setInspectedTopicId,
     logout,
-    refreshTimer,
+    pauseTimerInstant,
+    resumeTimerInstant,
   } = useApp();
 
   useAscendMotion(Boolean(settings?.reducedMotion));
@@ -109,15 +110,14 @@ export const AppShell: React.FC = () => {
       ? formatClock(liveTimerSeconds.studySeconds)
       : formatClock(liveTimerSeconds.remainingSeconds);
 
-  const toggleQuickTimerPause = async (e: React.MouseEvent) => {
+  const toggleQuickTimerPause = (e: React.MouseEvent) => {
     e.stopPropagation();
     if (!timerState) return;
     if (timerState.status === 'Running' || timerState.status === 'BreakRunning') {
-      await api.pauseTimer();
+      void pauseTimerInstant();
     } else if (timerState.status === 'Paused' || timerState.status === 'BreakPaused') {
-      await api.resumeTimer();
+      void resumeTimerInstant();
     }
-    await refreshTimer();
   };
 
   return (

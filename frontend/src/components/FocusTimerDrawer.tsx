@@ -35,6 +35,8 @@ export const FocusTimerDrawer: React.FC = () => {
     timerDrawerTopicId,
     closeTimerDrawer,
     refreshTimer,
+    pauseTimerInstant,
+    resumeTimerInstant,
     refreshCoreData,
     notify,
   } = useApp();
@@ -125,17 +127,12 @@ export const FocusTimerDrawer: React.FC = () => {
     }
   };
 
-  const handlePauseResume = async () => {
+  const handlePauseResume = () => {
     if (!timerState) return;
-    try {
-      if (isRunning) {
-        await api.pauseTimer();
-      } else {
-        await api.resumeTimer();
-      }
-      await refreshTimer();
-    } catch (err: any) {
-      notify(err.message, 'error');
+    if (isRunning) {
+      void pauseTimerInstant();
+    } else {
+      void resumeTimerInstant();
     }
   };
 

@@ -19,6 +19,7 @@ export const PomodoroPhasePromptModal: React.FC = () => {
     topics,
     settings,
     refreshTimer,
+    pauseTimerInstant,
     refreshCoreData,
     notify,
   } = useApp();
@@ -54,11 +55,8 @@ export const PomodoroPhasePromptModal: React.FC = () => {
 
     setPromptPhase(nextPrompt);
 
-    // Pause immediately on the server so idle wait time isn't logged as fake study/break time
-    api
-      .pauseTimer()
-      .then(() => refreshTimer())
-      .catch(() => {});
+    // Pause immediately (0ms optimistic + server sync) so idle wait time isn't logged
+    void pauseTimerInstant();
 
     if (settings?.enableReminders !== false) {
       playTimerChime(nextPrompt === 'break-ended' ? 'break-done' : 'focus-done');
@@ -87,7 +85,7 @@ export const PomodoroPhasePromptModal: React.FC = () => {
         // ignore notification errors
       }
     }
-  }, [timerState, liveTimerSeconds.remainingSeconds, settings, refreshTimer]);
+  }, [timerState, liveTimerSeconds.remainingSeconds, settings, pauseTimerInstant]);
 
   if (!promptPhase || !timerState || timerState.status === 'Idle') return null;
 

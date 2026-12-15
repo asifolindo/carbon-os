@@ -24,6 +24,8 @@ export const FloatingTimerWidget: React.FC = () => {
     topics,
     openTimerDrawer,
     refreshTimer,
+    pauseTimerInstant,
+    resumeTimerInstant,
     refreshCoreData,
     notify,
   } = useApp();
@@ -56,18 +58,10 @@ export const FloatingTimerWidget: React.FC = () => {
     ? `Focus • #${timerState.currentCycle}`
     : timerState.mode;
 
-  const handleTogglePause = async () => {
+  const handleTogglePause = () => {
     if (busy) return;
-    setBusy(true);
-    try {
-      if (isRunning) await api.pauseTimer();
-      else await api.resumeTimer();
-      await refreshTimer();
-    } catch (err: any) {
-      notify(err.message || 'Could not update timer', 'error');
-    } finally {
-      setBusy(false);
-    }
+    if (isRunning) void pauseTimerInstant();
+    else void resumeTimerInstant();
   };
 
   const handleSwitchPhase = async () => {
