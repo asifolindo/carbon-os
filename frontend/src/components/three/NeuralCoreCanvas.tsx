@@ -12,44 +12,44 @@ interface Stop {
 }
 
 // Overview (/) 3-stage scroll choreography:
-// Stage 1 Hero (lower-center showcase) -> Stage 2 Today's Queue (Left side) -> Stage 3 Progress & Heatmap (Right side)
+// Stage 1 Hero (monumental lower-center hardware showcase) -> Stage 2 Left margin -> Stage 3 Right margin
 const OVERVIEW_STOPS_X: Stop[] = [
   { p: 0.0, v: 0.0 },
-  { p: 0.42, v: -2.95 },
-  { p: 0.86, v: 3.05 },
+  { p: 0.42, v: -2.85 },
+  { p: 0.86, v: 2.95 },
   { p: 1.0, v: 2.35 },
 ];
 const OVERVIEW_STOPS_Y: Stop[] = [
-  { p: 0.0, v: -2.82 },
-  { p: 0.42, v: 0.28 },
-  { p: 0.86, v: 0.16 },
-  { p: 1.0, v: 0.06 },
+  { p: 0.0, v: -2.42 },
+  { p: 0.42, v: 0.24 },
+  { p: 0.86, v: 0.14 },
+  { p: 1.0, v: 0.05 },
 ];
 const OVERVIEW_STOPS_S: Stop[] = [
-  { p: 0.0, v: 1.36 },
-  { p: 0.42, v: 0.92 },
-  { p: 0.86, v: 0.88 },
-  { p: 1.0, v: 0.92 },
+  { p: 0.0, v: 1.32 },
+  { p: 0.42, v: 0.94 },
+  { p: 0.86, v: 0.9 },
+  { p: 1.0, v: 0.94 },
 ];
 
-// Inner workspace modules: poised cleanly at the side, traversing & rotating smoothly on scroll
+// Inner workspace modules: poised cleanly at the side, traversing & fanning open smoothly on scroll
 const WORKSPACE_STOPS_X: Stop[] = [
-  { p: 0.0, v: 3.25 },
-  { p: 0.48, v: -3.25 },
-  { p: 0.88, v: 2.95 },
-  { p: 1.0, v: 2.55 },
+  { p: 0.0, v: 3.15 },
+  { p: 0.48, v: -3.15 },
+  { p: 0.88, v: 2.85 },
+  { p: 1.0, v: 2.5 },
 ];
 const WORKSPACE_STOPS_Y: Stop[] = [
-  { p: 0.0, v: 0.25 },
-  { p: 0.48, v: -0.12 },
-  { p: 0.88, v: 0.22 },
-  { p: 1.0, v: 0.08 },
+  { p: 0.0, v: 0.22 },
+  { p: 0.48, v: -0.1 },
+  { p: 0.88, v: 0.18 },
+  { p: 1.0, v: 0.06 },
 ];
 const WORKSPACE_STOPS_S: Stop[] = [
-  { p: 0.0, v: 0.82 },
-  { p: 0.48, v: 0.78 },
-  { p: 0.88, v: 0.84 },
-  { p: 1.0, v: 0.86 },
+  { p: 0.0, v: 0.84 },
+  { p: 0.48, v: 0.8 },
+  { p: 0.88, v: 0.85 },
+  { p: 1.0, v: 0.88 },
 ];
 
 function clamp(v: number, lo: number, hi: number): number {
@@ -73,8 +73,8 @@ function sample(stops: Stop[], p: number): number {
 
 /**
  * Generates a high-contrast HDR Dark-Studio Hardware Photography Environment Map
- * (softbox key lights, ice-mint rim strip, sapphire kicker, pitch-black negative fill)
- * so PBR metals, clearcoated carbon fiber, and diamond crystal render with photographic reflections.
+ * (key softbox, crisp architectural rim strip, sapphire kicker, pitch-black negative fill)
+ * so beveled smoked glass, anodized dark metal, and clearcoated carbon catch real studio reflections.
  */
 function createLuxuryStudioEnvironment(renderer: THREE.WebGLRenderer): THREE.Texture {
   const pmrem = new THREE.PMREMGenerator(renderer);
@@ -96,87 +96,63 @@ function createLuxuryStudioEnvironment(renderer: THREE.WebGLRenderer): THREE.Tex
       side: THREE.DoubleSide,
     });
     const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
-    mesh.position.set(...pos);
-    mesh.lookAt(...lookAt);
+    mesh.position.set(pos[0], pos[1], pos[2]);
+    mesh.lookAt(lookAt[0], lookAt[1], lookAt[2]);
     envScene.add(mesh);
   };
 
-  // Primary Overhead-Left Key Softbox (smooth creamy gradient roll-off, never clipping)
-  addSoftbox(16, 10, 0xf5f9ff, 3.6, [-10, 11, 10]);
-  // Narrow Razor Rim Strip-Light Right (carves sharp metallic silhouette)
-  addSoftbox(5, 18, 0xb8ffe3, 3.4, [13, 3, -4]);
-  // Cool Sapphire Under-Fill Panel
-  addSoftbox(16, 8, 0x2b66ff, 2.8, [0, -12, 4]);
-  // Top-Back Crown Rim Light
-  addSoftbox(14, 4, 0xd8f3ff, 3.0, [0, 13, -10]);
-  // Subtle Warm Champagne Micro-Accent Kicker (adds photographic realism to titanium)
-  addSoftbox(5, 5, 0xffd79a, 1.8, [-12, -5, -6]);
+  // Large overhead diagonal key softbox (sweeps crisp white reflection across beveled smoked glass)
+  addSoftbox(18, 9, 0xf4f8ff, 3.6, [-9, 12, 10]);
+  // Razor-thin mint rim strip light (kicks 45-degree diamond-cut bezel chamfers)
+  addSoftbox(3.5, 16, 0x5df0a8, 3.1, [12, 3, -6]);
+  // Cool sapphire side fill softbox
+  addSoftbox(11, 7, 0x4c8dff, 2.4, [8, -7, 9]);
+  // Warm subtle underside bounce
+  addSoftbox(12, 5, 0xffe4b8, 1.1, [-6, -11, -5]);
 
-  const rt = pmrem.fromScene(envScene, 0.04);
+  const rt = pmrem.fromScene(envScene, 0.035);
   pmrem.dispose();
   return rt.texture;
 }
 
 /**
- * Procedurally synthesizes a high-resolution 2x2 Twill 3K Carbon-Fiber Weave
- * Albedo, Tangent-Space Normal Map, and Anisotropic Roughness Map.
+ * Procedurally synthesizes a 2x2 Twill 3K Carbon-Fiber Weave for the base hardware substrate.
  */
-function createCarbonFiberTextures(maxAnisotropy: number, isMobile = false) {
-  const size = isMobile ? 256 : 1024;
-  const cells = 8; // 8x8 silky macro-woven carbon tows -> zero sub-pixel Moiré sparkle!
+function createCarbonSubstrateTextures(maxAnisotropy: number, isMobile: boolean) {
+  const size = isMobile ? 256 : 512;
+  const cells = 8;
   const cellPx = size / cells;
 
   const albedoCanvas = document.createElement('canvas');
   const normalCanvas = document.createElement('canvas');
-  const roughCanvas = document.createElement('canvas');
-  albedoCanvas.width = normalCanvas.width = roughCanvas.width = size;
-  albedoCanvas.height = normalCanvas.height = roughCanvas.height = size;
+  albedoCanvas.width = normalCanvas.width = size;
+  albedoCanvas.height = normalCanvas.height = size;
 
   const aCtx = albedoCanvas.getContext('2d')!;
   const nCtx = normalCanvas.getContext('2d')!;
-  const rCtx = roughCanvas.getContext('2d')!;
-
   const aImg = aCtx.createImageData(size, size);
   const nImg = nCtx.createImageData(size, size);
-  const rImg = rCtx.createImageData(size, size);
 
   for (let y = 0; y < size; y++) {
     const cy = Math.floor(y / cellPx);
-    const fy = (y % cellPx) / cellPx; // 0..1 across tow width
-
+    const fy = (y % cellPx) / cellPx;
     for (let x = 0; x < size; x++) {
       const cx = Math.floor(x / cellPx);
       const fx = (x % cellPx) / cellPx;
-
-      // 2x2 Twill weave pattern: ((cx + cy) % 4 < 2) => horizontal warp tow, else vertical weft tow
       const isHorizontal = (cx + cy) % 4 < 2;
-
-      // Cross-tow profile & along-tow over/under plunge curvature
       const across = isHorizontal ? fy : fx;
       const along = isHorizontal ? fx : fy;
-
-      // Edge gap between adjacent carbon tows
       const gapMask = Math.sin(Math.PI * clamp(across, 0.02, 0.98));
-      // Micro-filaments inside each 3K carbon tow (smooth subtle silk sheen)
       const microStrand = 0.5 + 0.5 * Math.sin(across * Math.PI * 8.0);
 
-      // Smooth pillowed normal vector components in [-1, 1]
-      const slopeAcross = Math.cos(across * Math.PI) * 0.34;
-      const slopeAlong = Math.cos(along * Math.PI) * 0.14;
-
+      const slopeAcross = Math.cos(across * Math.PI) * 0.3;
+      const slopeAlong = Math.cos(along * Math.PI) * 0.12;
       const nx = isHorizontal ? -slopeAlong : -slopeAcross;
       const ny = isHorizontal ? -slopeAcross : -slopeAlong;
-      const nz = Math.sqrt(Math.max(0.15, 1.0 - nx * nx - ny * ny));
+      const nz = Math.sqrt(Math.max(0.2, 1.0 - nx * nx - ny * ny));
 
-      // Albedo: anisotropic dark graphite sheen difference between warp & weft tows
-      const baseTone = isHorizontal ? 26 : 17;
-      const sheen = Math.pow(gapMask, 0.7) * (baseTone + microStrand * 11);
-      const lum = Math.floor(clamp(sheen, 6, 48));
-
-      // Roughness:warp vs weft contrast + smooth resin pockets
-      const roughVal = Math.floor(
-        clamp((isHorizontal ? 58 : 88) + (1.0 - gapMask) * 75 - microStrand * 12, 32, 185)
-      );
+      const baseTone = isHorizontal ? 24 : 15;
+      const lum = Math.floor(clamp(Math.pow(gapMask, 0.7) * (baseTone + microStrand * 10), 6, 44));
 
       const idx = (y * size + x) * 4;
       aImg.data[idx] = lum;
@@ -188,148 +164,566 @@ function createCarbonFiberTextures(maxAnisotropy: number, isMobile = false) {
       nImg.data[idx + 1] = Math.floor((ny * 0.5 + 0.5) * 255);
       nImg.data[idx + 2] = Math.floor((nz * 0.5 + 0.5) * 255);
       nImg.data[idx + 3] = 255;
-
-      rImg.data[idx] = roughVal;
-      rImg.data[idx + 1] = roughVal;
-      rImg.data[idx + 2] = roughVal;
-      rImg.data[idx + 3] = 255;
     }
   }
 
   aCtx.putImageData(aImg, 0, 0);
   nCtx.putImageData(nImg, 0, 0);
-  rCtx.putImageData(rImg, 0, 0);
 
-  const configureTex = (canvas: HTMLCanvasElement, isSRGB: boolean, repeat: number) => {
-    const tex = new THREE.CanvasTexture(canvas);
-    tex.wrapS = THREE.RepeatWrapping;
-    tex.wrapT = THREE.RepeatWrapping;
-    tex.repeat.set(repeat, repeat);
-    tex.generateMipmaps = true;
-    tex.minFilter = THREE.LinearMipmapLinearFilter;
-    tex.magFilter = THREE.LinearFilter;
-    tex.anisotropy = maxAnisotropy;
-    if (isSRGB) tex.colorSpace = THREE.SRGBColorSpace;
-    return tex;
+  const prep = (canvas: HTMLCanvasElement, srgb: boolean, rep: number) => {
+    const t = new THREE.CanvasTexture(canvas);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.repeat.set(rep, rep);
+    t.anisotropy = maxAnisotropy;
+    if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+    return t;
   };
 
   return {
-    albedo: configureTex(albedoCanvas, true, 2.2),
-    normal: configureTex(normalCanvas, false, 2.2),
-    roughness: configureTex(roughCanvas, false, 2.2),
+    albedo: prep(albedoCanvas, true, 5),
+    normal: prep(normalCanvas, false, 5),
   };
 }
 
 /**
- * Procedurally synthesizes a CNC-Brushed Aerospace Titanium Normal + Roughness Map
- * with subtle radial lathe micro-grooves.
+ * Helper to draw a rounded rectangle path on a 2D canvas context.
  */
-function createBrushedMetalNormalMap(maxAnisotropy: number, isMobile = false): THREE.CanvasTexture {
-  const size = isMobile ? 128 : 256;
-  const canvas = document.createElement('canvas');
-  canvas.width = size;
-  canvas.height = size;
-  const ctx = canvas.getContext('2d')!;
-  const img = ctx.createImageData(size, size);
+function drawRoundRect(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: number
+) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.lineTo(x + w - r, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+  ctx.lineTo(x + w, y + h - r);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  ctx.lineTo(x + r, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+  ctx.lineTo(x, y + r);
+  ctx.quadraticCurveTo(x, y, x + r, y);
+  ctx.closePath();
+}
 
-  for (let y = 0; y < size; y++) {
-    const streak = (Math.sin(y * 1.9) * 0.5 + Math.sin(y * 5.7) * 0.35 + (Math.random() - 0.5) * 0.35) * 0.22;
-    for (let x = 0; x < size; x++) {
-      const fine = (Math.random() - 0.5) * 0.06;
-      const nx = fine;
-      const ny = streak;
-      const nz = 0.96;
-      const idx = (y * size + x) * 4;
-      img.data[idx] = Math.floor((nx * 0.5 + 0.5) * 255);
-      img.data[idx + 1] = Math.floor((ny * 0.5 + 0.5) * 255);
-      img.data[idx + 2] = Math.floor((nz * 0.5 + 0.5) * 255);
-      img.data[idx + 3] = 255;
+type LayerThemeKind = 'code' | 'graph' | 'heatmap' | 'chronometer';
+
+/**
+ * Renders an ultra-crisp, high-DPI laser-etched telemetry graphic for each of the 4 OS plates:
+ * - 'code': Syntax-highlighted code & own-words synthesis IDE surface
+ * - 'graph': Hive Mind `shortest_path()` topological dependency graph
+ * - 'heatmap': Codeforces-style 20x6 consistency matrix & spaced-repetition recall curve
+ * - 'chronometer': Deep-work Pomodoro precision dial & silicon die telemetry
+ */
+function createEtchedLayerTexture(
+  kind: LayerThemeKind,
+  maxAnisotropy: number,
+  isMobile: boolean
+): THREE.CanvasTexture {
+  const W = isMobile ? 512 : 1024;
+  const H = Math.round(W * 0.68); // matches 2.94 x 2.00 plate aspect ratio
+  const s = W / 1024; // scale factor
+
+  const canvas = document.createElement('canvas');
+  canvas.width = W;
+  canvas.height = H;
+  const ctx = canvas.getContext('2d')!;
+  ctx.clearRect(0, 0, W, H);
+  ctx.save();
+  ctx.scale(s, s);
+
+  const vw = 1024;
+  const vh = 696;
+
+  // Subtle etched perimeter hairline + corner registration fiducials (+)
+  ctx.strokeStyle = 'rgba(155, 185, 240, 0.22)';
+  ctx.lineWidth = 1.5;
+  drawRoundRect(ctx, 34, 30, vw - 68, vh - 60, 46);
+  ctx.stroke();
+
+  const drawFiducial = (fx: number, fy: number) => {
+    ctx.strokeStyle = 'rgba(93, 240, 168, 0.55)';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(fx - 8, fy);
+    ctx.lineTo(fx + 8, fy);
+    ctx.moveTo(fx, fy - 8);
+    ctx.lineTo(fx, fy + 8);
+    ctx.stroke();
+  };
+  drawFiducial(68, 64);
+  drawFiducial(vw - 68, 64);
+  drawFiducial(68, vh - 64);
+  drawFiducial(vw - 68, vh - 64);
+
+  // Header micro-typography bar
+  ctx.font = '700 17px "JetBrains Mono", monospace';
+  ctx.fillStyle = 'rgba(93, 240, 168, 0.92)';
+  const headerMap: Record<LayerThemeKind, [string, string]> = {
+    code: ['L04 // KNOWLEDGE SYNTHESIS & CODE', 'CARBON.OS / NOTEBOOK.CS'],
+    graph: ['L03 // HIVE MIND TOPOLOGY', 'SHORTEST_PATH(YOU, MASTERY)'],
+    heatmap: ['L02 // SPACED RETENTION MATRIX', 'INTERVALS [1D · 3D · 7D · 14D · 30D]'],
+    chronometer: ['L01 // DEEP-WORK CHRONOMETER CORE', 'POMODORO 25:00 · VERIFIED'],
+  };
+  ctx.fillText(headerMap[kind][0], 96, 72);
+  ctx.textAlign = 'right';
+  ctx.fillStyle = 'rgba(165, 190, 235, 0.65)';
+  ctx.fillText(headerMap[kind][1], vw - 96, 72);
+  ctx.textAlign = 'left';
+
+  // Divider hairline
+  ctx.strokeStyle = 'rgba(150, 180, 235, 0.16)';
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.moveTo(86, 94);
+  ctx.lineTo(vw - 86, 94);
+  ctx.stroke();
+
+  if (kind === 'code') {
+    // Left IDE Code Synthesis Panel
+    const lines: Array<Array<{ w: number; c: string }>> = [
+      [
+        { w: 68, c: '#5df0a8' },
+        { w: 115, c: '#66b3ff' },
+        { w: 170, c: '#f3f6ff' },
+        { w: 50, c: '#5df0a8' },
+      ],
+      [
+        { w: 34, c: 'transparent' },
+        { w: 86, c: '#c490ff' },
+        { w: 145, c: '#f3f6ff' },
+        { w: 96, c: '#ffd27a' },
+      ],
+      [
+        { w: 34, c: 'transparent' },
+        { w: 64, c: '#5df0a8' },
+        { w: 195, c: '#9db4df' },
+        { w: 78, c: '#5df0a8' },
+      ],
+      [
+        { w: 68, c: 'transparent' },
+        { w: 112, c: '#66b3ff' },
+        { w: 162, c: '#f3f6ff' },
+      ],
+      [
+        { w: 68, c: 'transparent' },
+        { w: 76, c: '#5df0a8' },
+        { w: 140, c: '#ffd27a' },
+        { w: 94, c: '#66b3ff' },
+      ],
+      [
+        { w: 34, c: 'transparent' },
+        { w: 46, c: '#9db4df' },
+      ],
+      [
+        { w: 84, c: '#5df0a8' },
+        { w: 155, c: '#66b3ff' },
+        { w: 125, c: '#f3f6ff' },
+      ],
+      [
+        { w: 34, c: 'transparent' },
+        { w: 105, c: '#c490ff' },
+        { w: 205, c: '#5df0a8' },
+      ],
+      [
+        { w: 34, c: 'transparent' },
+        { w: 74, c: '#66b3ff' },
+        { w: 150, c: '#9db4df' },
+        { w: 86, c: '#ffd27a' },
+      ],
+    ];
+
+    ctx.font = '600 15px "JetBrains Mono", monospace';
+    lines.forEach((tokens, rowIdx) => {
+      const y = 136 + rowIdx * 48;
+      ctx.fillStyle = 'rgba(140, 165, 210, 0.42)';
+      ctx.fillText(String(rowIdx + 1).padStart(2, '0'), 96, y + 12);
+
+      let curX = 142;
+      tokens.forEach((tok) => {
+        if (tok.c !== 'transparent') {
+          ctx.fillStyle = tok.c;
+          ctx.shadowColor = tok.c;
+          ctx.shadowBlur = tok.c === '#5df0a8' ? 12 : 4;
+          drawRoundRect(ctx, curX, y, tok.w, 13, 6.5);
+          ctx.fill();
+          ctx.shadowBlur = 0;
+        }
+        curX += tok.w + 14;
+      });
+    });
+
+    // Right Live Verification Card inside Top Glass
+    ctx.fillStyle = 'rgba(93, 240, 168, 0.08)';
+    ctx.strokeStyle = 'rgba(93, 240, 168, 0.48)';
+    ctx.lineWidth = 1.8;
+    drawRoundRect(ctx, 620, 134, 308, 224, 22);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.font = '700 15px "JetBrains Mono", monospace';
+    ctx.fillStyle = '#5df0a8';
+    ctx.fillText('EVIDENCE PILLARS // 4/4', 648, 174);
+
+    const pillars = [
+      ['UNDERSTANDING', 1.0, '#5df0a8'],
+      ['ACTIVE RECALL', 0.92, '#5df0a8'],
+      ['SPACED RETENTION', 0.86, '#66b3ff'],
+      ['APPLIED PROJECT', 0.95, '#ffd27a'],
+    ] as const;
+
+    pillars.forEach(([lbl, pct, col], i) => {
+      const py = 208 + i * 38;
+      ctx.font = '600 12.5px "JetBrains Mono", monospace';
+      ctx.fillStyle = 'rgba(225, 236, 255, 0.8)';
+      ctx.fillText(lbl, 648, py);
+
+      ctx.fillStyle = 'rgba(150, 175, 230, 0.16)';
+      drawRoundRect(ctx, 648, py + 8, 250, 7, 3.5);
+      ctx.fill();
+
+      ctx.fillStyle = col;
+      ctx.shadowColor = col;
+      ctx.shadowBlur = 10;
+      drawRoundRect(ctx, 648, py + 8, 250 * pct, 7, 3.5);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+    });
+
+    // Lower-right terminal badge
+    ctx.strokeStyle = 'rgba(102, 179, 255, 0.42)';
+    drawRoundRect(ctx, 620, 386, 308, 176, 22);
+    ctx.stroke();
+    ctx.font = '800 26px "JetBrains Mono", monospace';
+    ctx.fillStyle = '#f3f6ff';
+    ctx.fillText('shortest_path()', 648, 444);
+    ctx.font = '600 14px "JetBrains Mono", monospace';
+    ctx.fillStyle = '#5df0a8';
+    ctx.fillText('STATUS :: MASTERED · SYNCED', 648, 482);
+    ctx.fillStyle = 'rgba(165, 190, 235, 0.65)';
+    ctx.fillText('GITHUB // REPO LINKED · LIVE', 648, 514);
+  } else if (kind === 'graph') {
+    // Topological Hive Mind `shortest_path()` Constellation Schematic
+    // Subtle dot grid
+    ctx.fillStyle = 'rgba(155, 185, 240, 0.18)';
+    for (let gx = 104; gx < vw - 96; gx += 36) {
+      for (let gy = 126; gy < vh - 86; gy += 36) {
+        ctx.fillRect(gx, gy, 2, 2);
+      }
     }
+
+    const spine: Array<[number, number, string]> = [
+      [130, 470, 'YOU'],
+      [265, 355, 'C# / TS'],
+      [415, 315, 'CORE API'],
+      [575, 235, 'EF / SQL'],
+      [735, 195, 'ARCH'],
+      [888, 365, 'MASTERY'],
+    ];
+
+    const branches: Array<[number, number, string, number, number]> = [
+      [295, 515, 'DSA', 0, 2],
+      [470, 475, 'ASYNC', 1, 3],
+      [645, 415, 'DOCKER', 3, 5],
+      [510, 155, 'TESTING', 2, 4],
+    ];
+
+    // Secondary branch links
+    ctx.lineWidth = 2.2;
+    ctx.strokeStyle = 'rgba(102, 179, 255, 0.42)';
+    branches.forEach(([bx, by, , sIdx, tIdx]) => {
+      ctx.beginPath();
+      ctx.moveTo(spine[sIdx][0], spine[sIdx][1]);
+      ctx.lineTo(bx, by);
+      ctx.lineTo(spine[tIdx][0], spine[tIdx][1]);
+      ctx.stroke();
+    });
+
+    // Primary glowing `shortest_path()` spine
+    ctx.save();
+    ctx.strokeStyle = '#5df0a8';
+    ctx.shadowColor = '#5df0a8';
+    ctx.shadowBlur = 18;
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    spine.forEach(([sx, sy], i) => {
+      if (i === 0) ctx.moveTo(sx, sy);
+      else ctx.lineTo(sx, sy);
+    });
+    ctx.stroke();
+    ctx.restore();
+
+    // Draw branch nodes
+    ctx.font = '700 13px "JetBrains Mono", monospace';
+    branches.forEach(([bx, by, lbl]) => {
+      ctx.fillStyle = '#091226';
+      ctx.strokeStyle = '#66b3ff';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(bx, by, 10, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = 'rgba(190, 212, 250, 0.82)';
+      ctx.textAlign = 'center';
+      ctx.fillText(lbl, bx, by + 28);
+    });
+
+    // Draw primary spine nodes
+    ctx.font = '800 15px "JetBrains Mono", monospace';
+    spine.forEach(([sx, sy, lbl], i) => {
+      const isTerminal = i === 0 || i === spine.length - 1;
+      ctx.save();
+      ctx.shadowColor = isTerminal ? '#ffffff' : '#5df0a8';
+      ctx.shadowBlur = 18;
+      ctx.fillStyle = isTerminal ? '#ffffff' : '#5df0a8';
+      ctx.beginPath();
+      ctx.arc(sx, sy, isTerminal ? 16 : 12, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      ctx.strokeStyle = 'rgba(93, 240, 168, 0.45)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(sx, sy, isTerminal ? 25 : 20, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.fillStyle = '#f3f6ff';
+      ctx.textAlign = 'center';
+      ctx.fillText(lbl, sx, sy - 28);
+    });
+    ctx.textAlign = 'left';
+  } else if (kind === 'heatmap') {
+    // Codeforces-style Monthly/Yearly Consistency Matrix + Spaced Repetition Memory Curve
+    const cols = 22;
+    const rows = 6;
+    const cellW = 28;
+    const gap = 8;
+    const startX = 114;
+    const startY = 142;
+
+    for (let c = 0; c < cols; c++) {
+      for (let r = 0; r < rows; r++) {
+        // Deterministic realistic study streak pattern
+        const hash = Math.sin(c * 12.9898 + r * 78.233) * 43758.5453;
+        const frac = hash - Math.floor(hash);
+        const recencyBoost = c / cols;
+        const score = frac * 0.72 + recencyBoost * 0.38;
+
+        let fill = 'rgba(140, 170, 225, 0.12)';
+        let glow = 0;
+        if (score > 0.82) {
+          fill = '#5df0a8';
+          glow = 12;
+        } else if (score > 0.64) {
+          fill = 'rgba(93, 240, 168, 0.68)';
+          glow = 5;
+        } else if (score > 0.46) {
+          fill = 'rgba(93, 240, 168, 0.36)';
+        } else if (score > 0.3) {
+          fill = 'rgba(102, 179, 255, 0.25)';
+        }
+
+        ctx.save();
+        if (glow > 0) {
+          ctx.shadowColor = '#5df0a8';
+          ctx.shadowBlur = glow;
+        }
+        ctx.fillStyle = fill;
+        drawRoundRect(ctx, startX + c * (cellW + gap), startY + r * (cellW + gap), cellW, cellW, 6);
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+
+    // Bottom Spaced-Repetition Ebbinghaus Reinforcement Waveform
+    const waveY = 535;
+    ctx.strokeStyle = 'rgba(150, 180, 235, 0.22)';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(114, waveY);
+    ctx.lineTo(vw - 114, waveY);
+    ctx.stroke();
+
+    const anchors = [114, 235, 390, 585, 815, 910];
+    ctx.save();
+    ctx.strokeStyle = '#5df0a8';
+    ctx.shadowColor = '#5df0a8';
+    ctx.shadowBlur = 14;
+    ctx.lineWidth = 3.5;
+    ctx.beginPath();
+    ctx.moveTo(anchors[0], 415);
+    for (let i = 0; i < anchors.length - 1; i++) {
+      const x0 = anchors[i];
+      const x1 = anchors[i + 1];
+      const dropY = 492 - i * 11; // retention floor rises with each spaced review!
+      ctx.quadraticCurveTo((x0 + x1) * 0.55, dropY, x1, 412);
+    }
+    ctx.stroke();
+    ctx.restore();
+
+    const labels = ['DAY 1', 'DAY 3', 'DAY 7', 'DAY 14', 'DAY 30', 'LOCKED'];
+    ctx.font = '700 13px "JetBrains Mono", monospace';
+    anchors.forEach((ax, idx) => {
+      ctx.fillStyle = '#5df0a8';
+      ctx.beginPath();
+      ctx.arc(ax, 412, 6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(215, 228, 252, 0.78)';
+      ctx.fillText(labels[idx], ax - 20, waveY + 26);
+    });
+  } else {
+    // 'chronometer' Base Carbon Core Plate — Precision 60-tick Chronometer Ring & Circuit Buses
+    const cx = vw * 0.5;
+    const cy = vh * 0.53;
+    const outerR = 205;
+
+    // Horizontal left/right gold & mint circuit bus traces feeding the central chronometer
+    for (let b = -2; b <= 2; b++) {
+      const by = cy + b * 36;
+      ctx.strokeStyle = b === 0 ? 'rgba(93, 240, 168, 0.65)' : 'rgba(130, 165, 230, 0.25)';
+      ctx.lineWidth = b === 0 ? 2.6 : 1.5;
+      ctx.beginPath();
+      ctx.moveTo(96, by);
+      ctx.lineTo(cx - outerR - 26, by);
+      ctx.moveTo(cx + outerR + 26, by);
+      ctx.lineTo(vw - 96, by);
+      ctx.stroke();
+    }
+
+    // 60 radial chronometer ticks
+    for (let t = 0; t < 60; t++) {
+      const ang = (t / 60) * Math.PI * 2 - Math.PI / 2;
+      const major = t % 5 === 0;
+      const r0 = major ? outerR - 20 : outerR - 11;
+      const r1 = outerR;
+      ctx.strokeStyle = t <= 42 ? '#5df0a8' : 'rgba(160, 185, 230, 0.3)';
+      ctx.lineWidth = major ? 3 : 1.5;
+      ctx.beginPath();
+      ctx.moveTo(cx + Math.cos(ang) * r0, cy + Math.sin(ang) * r0);
+      ctx.lineTo(cx + Math.cos(ang) * r1, cy + Math.sin(ang) * r1);
+      ctx.stroke();
+    }
+
+    // Glowing active Pomodoro progress arc
+    ctx.save();
+    ctx.strokeStyle = '#5df0a8';
+    ctx.shadowColor = '#5df0a8';
+    ctx.shadowBlur = 18;
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.arc(cx, cy, outerR - 34, -Math.PI / 2, -Math.PI / 2 + Math.PI * 1.42);
+    ctx.stroke();
+    ctx.restore();
+
+    ctx.font = '800 22px "JetBrains Mono", monospace';
+    ctx.fillStyle = '#f3f6ff';
+    ctx.textAlign = 'center';
+    ctx.fillText('CARBON // CORE', cx, cy + outerR + 42);
+    ctx.textAlign = 'left';
   }
-  ctx.putImageData(img, 0, 0);
+
+  ctx.restore();
+
   const tex = new THREE.CanvasTexture(canvas);
-  tex.wrapS = THREE.RepeatWrapping;
-  tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(6, 2);
   tex.anisotropy = maxAnisotropy;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.generateMipmaps = true;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.magFilter = THREE.LinearFilter;
   return tex;
 }
 
 /**
- * Builds a chamfered hexagonal / pentagonal armored carbon-fiber plate geometry
- * with real physical thickness, beveled edges, and an inner recessed frame.
+ * Builds a precision rounded-rectangle 2D THREE.Shape centered at (0, 0).
  */
-function createChamferedHexPlateGeometry(radius: number, depth: number): THREE.ExtrudeGeometry {
+function createRoundedRectShape(width: number, height: number, radius: number): THREE.Shape {
+  const x = -width / 2;
+  const y = -height / 2;
   const shape = new THREE.Shape();
-  const sides = 6;
-  for (let i = 0; i < sides; i++) {
-    const a = (i / sides) * Math.PI * 2 + Math.PI / 6;
-    const x = Math.cos(a) * radius;
-    const y = Math.sin(a) * radius;
-    if (i === 0) shape.moveTo(x, y);
-    else shape.lineTo(x, y);
-  }
-  shape.closePath();
+  shape.moveTo(x + radius, y);
+  shape.lineTo(x + width - radius, y);
+  shape.quadraticCurveTo(x + width, y, x + width, y + radius);
+  shape.lineTo(x + width, y + height - radius);
+  shape.quadraticCurveTo(x + width, y + height, x + width - radius, y + height);
+  shape.lineTo(x + radius, y + height);
+  shape.quadraticCurveTo(x, y + height, x, y + height - radius);
+  shape.lineTo(x, y + radius);
+  shape.quadraticCurveTo(x, y, x + radius, y);
+  return shape;
+}
 
-  // Central optical aperture window cut through each plate so the refracting crystal heart shines through!
+/**
+ * Builds a CNC-machined 45-degree diamond-chamfered perimeter bezel frame (rounded rectangle with window cutout)
+ * lying flat in the XZ plane so layers stack cleanly along Y!
+ */
+function createBeveledFrameGeometry(
+  outerW: number,
+  outerH: number,
+  outerR: number,
+  frameBorder: number,
+  thickness: number,
+  curveSegs: number
+): THREE.ExtrudeGeometry {
+  const shape = createRoundedRectShape(outerW, outerH, outerR);
+  const innerW = outerW - frameBorder * 2;
+  const innerH = outerH - frameBorder * 2;
+  const innerR = Math.max(0.04, outerR - frameBorder * 0.8);
+
   const hole = new THREE.Path();
-  const innerR = radius * 0.42;
-  for (let i = 0; i < sides; i++) {
-    const a = (i / sides) * Math.PI * 2 + Math.PI / 6;
-    const x = Math.cos(a) * innerR;
-    const y = Math.sin(a) * innerR;
-    if (i === 0) hole.moveTo(x, y);
-    else hole.lineTo(x, y);
-  }
-  hole.closePath();
+  const hx = -innerW / 2;
+  const hy = -innerH / 2;
+  hole.moveTo(hx + innerR, hy);
+  hole.lineTo(hx + innerW - innerR, hy);
+  hole.quadraticCurveTo(hx + innerW, hy, hx + innerW, hy + innerR);
+  hole.lineTo(hx + innerW, hy + innerH - innerR);
+  hole.quadraticCurveTo(hx + innerW, hy + innerH, hx + innerW - innerR, hy + innerH);
+  hole.lineTo(hx + innerR, hy + innerH);
+  hole.quadraticCurveTo(hx, hy + innerH, hx, hy + innerH - innerR);
+  hole.lineTo(hx, hy + innerR);
+  hole.quadraticCurveTo(hx, hy, hx + innerR, hy);
   shape.holes.push(hole);
 
   const geo = new THREE.ExtrudeGeometry(shape, {
-    depth,
+    depth: thickness,
     bevelEnabled: true,
-    bevelThickness: 0.032,
-    bevelSize: 0.028,
-    bevelSegments: 5,
-    curveSegments: 12,
+    bevelThickness: 0.016,
+    bevelSize: 0.016,
+    bevelSegments: 3,
+    curveSegments: curveSegs,
   });
   geo.center();
-
-  // Curve every plate into a convex aerodynamic spherical-shell cowling so studio reflections
-  // wrap in a silky continuous gradient instead of flashing flat!
-  const pos = geo.attributes.position;
-  for (let i = 0; i < pos.count; i++) {
-    const vx = pos.getX(i);
-    const vy = pos.getY(i);
-    const vz = pos.getZ(i);
-    const r2 = vx * vx + vy * vy;
-    pos.setZ(i, vz - r2 * 0.44);
-  }
-  pos.needsUpdate = true;
-  geo.computeVertexNormals();
+  geo.rotateX(-Math.PI / 2); // Lay flat in XZ plane (thickness along Y)
   return geo;
 }
 
 /**
- * Builds a real 3D rectangular-chamfered aerospace gimbal ring (solid cross-section, not a thin line!).
+ * Builds a precision diamond-chamfered solid rounded-rectangle slab (for smoked optical glass & carbon base)
+ * lying flat in the XZ plane.
  */
-function createMachinedGimbalGeometry(majorR: number, width: number, thickness: number): THREE.LatheGeometry {
-  const hw = width / 2;
-  const ht = thickness / 2;
-  const ch = Math.min(hw, ht) * 0.28; // 45-degree precision chamfer
-
-  // 2D cross-section profile in XY revolved around Y axis
-  const pts = [
-    new THREE.Vector2(majorR - hw + ch, -ht),
-    new THREE.Vector2(majorR + hw - ch, -ht),
-    new THREE.Vector2(majorR + hw, -ht + ch),
-    new THREE.Vector2(majorR + hw, ht - ch),
-    new THREE.Vector2(majorR + hw - ch, ht),
-    new THREE.Vector2(majorR - hw + ch, ht),
-    new THREE.Vector2(majorR - hw, ht - ch),
-    new THREE.Vector2(majorR - hw, -ht + ch),
-    new THREE.Vector2(majorR - hw + ch, -ht),
-  ];
-  return new THREE.LatheGeometry(pts, 128);
+function createBeveledSlabGeometry(
+  w: number,
+  h: number,
+  r: number,
+  thickness: number,
+  bevel: number,
+  curveSegs: number
+): THREE.ExtrudeGeometry {
+  const shape = createRoundedRectShape(w, h, r);
+  const geo = new THREE.ExtrudeGeometry(shape, {
+    depth: thickness,
+    bevelEnabled: true,
+    bevelThickness: bevel,
+    bevelSize: bevel,
+    bevelSegments: 3,
+    curveSegments: curveSegs,
+  });
+  geo.center();
+  geo.rotateX(-Math.PI / 2);
+  return geo;
 }
 
 export const NeuralCoreCanvas: React.FC = () => {
@@ -371,195 +765,167 @@ export const NeuralCoreCanvas: React.FC = () => {
     renderer.setPixelRatio(dpr);
     renderer.setSize(initW, initH);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.15;
+    renderer.toneMappingExposure = 1.18;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
 
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x03050c);
 
-    // Studio HDR Environment Map for hyper-realistic PBR metal, carbon clearcoat, and crystal reflections
+    // Studio HDR Environment Map for photographic glass & anodized-metal reflections
     const studioEnv = createLuxuryStudioEnvironment(renderer);
     scene.environment = studioEnv;
 
-    const camera = new THREE.PerspectiveCamera(36, initW / initH, 0.1, 200);
+    const camera = new THREE.PerspectiveCamera(35, initW / initH, 0.1, 200);
     camera.position.set(0, 0, 9.2);
     scene.add(camera);
 
-    // Post-processing on desktop GPUs; direct single-pass render on mobile GPUs for 60fps & cool battery
     let composer: EffectComposer | null = null;
     let bloomPass: UnrealBloomPass | null = null;
     if (!isMobileGpu) {
       composer = new EffectComposer(renderer);
       composer.setPixelRatio(dpr);
       composer.setSize(initW, initH);
-      const renderPass = new RenderPass(scene, camera);
-      composer.addPass(renderPass);
+      composer.addPass(new RenderPass(scene, camera));
 
       bloomPass = new UnrealBloomPass(
         new THREE.Vector2(initW, initH),
-        0.28, // subtle cinema lens halation
-        0.48,
-        1.08  // strict HDR threshold: only emissive neural pulses bloom, metals/carbon stay razor-sharp!
+        0.24, // restrained optical glow on HDR laser-etched traces & pulses
+        0.45,
+        1.05
       );
       composer.addPass(bloomPass);
-
-      const outputPass = new OutputPass();
-      composer.addPass(outputPass);
+      composer.addPass(new OutputPass());
     }
 
-    // Physical Key, Rim & Internal Accent Lights
-    const keyLight = new THREE.DirectionalLight(0xf6f9ff, 1.85);
-    keyLight.position.set(-6, 7, 7);
+    // Studio Three-Point Key / Rim / Kicker Lighting
+    const keyLight = new THREE.DirectionalLight(0xf6f9ff, 2.1);
+    keyLight.position.set(-6, 9, 8);
     scene.add(keyLight);
 
-    const mintRimLight = new THREE.DirectionalLight(0x68f5b4, 1.65);
-    mintRimLight.position.set(7, 2, -5);
+    const mintRimLight = new THREE.DirectionalLight(0x5df0a8, 1.45);
+    mintRimLight.position.set(7, 4, -6);
     scene.add(mintRimLight);
 
-    const sapphireBackLight = new THREE.DirectionalLight(0x3a6cff, 1.45);
-    sapphireBackLight.position.set(-4, -6, -6);
-    scene.add(sapphireBackLight);
+    const sapphireFillLight = new THREE.DirectionalLight(0x4d8eff, 1.05);
+    sapphireFillLight.position.set(5, -6, 6);
+    scene.add(sapphireFillLight);
 
-    // 1. ASTRONOMICAL PINPOINT DEEP-SPACE STARFIELD & SUBTLE VOLUMETRIC BACKDROP
-    const starCount = 1100;
+    // =========================================================================
+    // 1. DEEP-SPACE SUBTLE AMBIENT STARFIELD
+    // =========================================================================
+    const starCount = isMobileGpu ? 500 : 1000;
     const starPos = new Float32Array(starCount * 3);
     const starColors = new Float32Array(starCount * 3);
-    const palette = [
-      new THREE.Color(0xdbe8ff),
-      new THREE.Color(0xffffff),
-      new THREE.Color(0xa6c8ff),
-      new THREE.Color(0xffe7c4),
-    ];
     for (let i = 0; i < starCount; i++) {
       const u = Math.random();
       const v = Math.random();
       const theta = 2 * Math.PI * u;
       const phi = Math.acos(2 * v - 1);
-      const r = 75 + Math.random() * 25;
+      const r = 68 + Math.random() * 24;
       starPos[i * 3] = r * Math.sin(phi) * Math.cos(theta);
       starPos[i * 3 + 1] = r * Math.sin(phi) * Math.sin(theta);
       starPos[i * 3 + 2] = r * Math.cos(phi);
-      const col = palette[i % palette.length];
-      const dim = 0.25 + Math.pow(Math.random(), 2.2) * 0.75;
-      starColors[i * 3] = col.r * dim;
-      starColors[i * 3 + 1] = col.g * dim;
-      starColors[i * 3 + 2] = col.b * dim;
+
+      const tint = Math.random();
+      const c =
+        tint > 0.86
+          ? new THREE.Color(0x88f5c4)
+          : tint > 0.62
+          ? new THREE.Color(0x9fc2ff)
+          : new THREE.Color(0xdbe6ff);
+      const b = 0.25 + Math.random() * 0.65;
+      starColors[i * 3] = c.r * b;
+      starColors[i * 3 + 1] = c.g * b;
+      starColors[i * 3 + 2] = c.b * b;
     }
     const starGeo = new THREE.BufferGeometry();
     starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
     starGeo.setAttribute('color', new THREE.BufferAttribute(starColors, 3));
     const starMat = new THREE.PointsMaterial({
-      size: 0.14,
+      size: 0.13,
       vertexColors: true,
       transparent: true,
-      opacity: 0.8,
+      opacity: 0.72,
       depthWrite: false,
     });
     const starField = new THREE.Points(starGeo, starMat);
     scene.add(starField);
 
-    // 2. PBR MATERIALS (3K Carbon-Fiber Clearcoat, Brushed Aerospace Titanium, Dark Chrome, Optical Diamond Crystal)
+    // =========================================================================
+    // 2. PBR MATERIALS (Smoked Obsidian Glass, Anodized Graphite, Satin Titanium, 3K Carbon)
+    // =========================================================================
     const maxAniso = Math.min(isMobileGpu ? 2 : 8, renderer.capabilities.getMaxAnisotropy());
-    const cfTex = createCarbonFiberTextures(maxAniso, isMobileGpu);
-    const brushedNormal = createBrushedMetalNormalMap(maxAniso, isMobileGpu);
+    const cfTex = createCarbonSubstrateTextures(maxAniso, isMobileGpu);
 
-    const carbonFiberMat = new THREE.MeshPhysicalMaterial({
+    const carbonBaseMat = new THREE.MeshPhysicalMaterial({
       map: cfTex.albedo,
       normalMap: cfTex.normal,
-      normalScale: new THREE.Vector2(0.28, 0.28),
-      roughnessMap: cfTex.roughness,
-      metalness: 0.25,
-      roughness: 0.36,
+      normalScale: new THREE.Vector2(0.26, 0.26),
+      metalness: 0.28,
+      roughness: 0.34,
       clearcoat: 1.0,
-      clearcoatRoughness: 0.14,
-      envMapIntensity: 1.15,
+      clearcoatRoughness: 0.12,
+      envMapIntensity: 1.35,
     });
 
-    const darkTitaniumMat = new THREE.MeshPhysicalMaterial({
-      color: new THREE.Color(0x1b2232),
-      normalMap: brushedNormal,
-      normalScale: new THREE.Vector2(0.22, 0.22),
-      metalness: 0.94,
-      roughness: 0.26,
-      clearcoat: 0.3,
-      clearcoatRoughness: 0.22,
-      envMapIntensity: 1.2,
+    const anodizedGraphiteMat = new THREE.MeshPhysicalMaterial({
+      color: new THREE.Color(0x161d2b),
+      metalness: 0.92,
+      roughness: 0.22,
+      clearcoat: 0.45,
+      clearcoatRoughness: 0.18,
+      envMapIntensity: 1.55,
     });
 
     const satinTitaniumMat = new THREE.MeshPhysicalMaterial({
-      color: new THREE.Color(0x7c8aa3),
-      normalMap: brushedNormal,
-      normalScale: new THREE.Vector2(0.25, 0.25),
+      color: new THREE.Color(0x8a99b5),
       metalness: 0.96,
-      roughness: 0.28,
-      envMapIntensity: 1.18,
+      roughness: 0.24,
+      envMapIntensity: 1.45,
     });
 
-    const obsidianChromeMat = new THREE.MeshPhysicalMaterial({
-      color: new THREE.Color(0x0d121d),
-      metalness: 0.95,
-      roughness: 0.1,
+    // Smoked Obsidian Optical Glass: transparent physical glass with razor-sharp studio clearcoat reflection!
+    const smokedGlassMat = new THREE.MeshPhysicalMaterial({
+      color: new THREE.Color(0x070d1c),
+      metalness: 0.06,
+      roughness: 0.05,
+      transparent: true,
+      opacity: 0.72,
       clearcoat: 1.0,
-      clearcoatRoughness: 0.04,
-      envMapIntensity: 2.0,
+      clearcoatRoughness: 0.03,
+      reflectivity: 0.95,
+      envMapIntensity: 2.1,
+      depthWrite: false,
     });
 
-    const diamondCrystalMat = new THREE.MeshPhysicalMaterial({
-      color: new THREE.Color(isMobileGpu ? 0x2fd38a : 0xeafdf5),
-      metalness: isMobileGpu ? 0.15 : 0.0,
-      roughness: 0.04,
-      transmission: isMobileGpu ? 0 : 0.93,
-      transparent: isMobileGpu,
-      opacity: isMobileGpu ? 0.42 : 1.0,
-      ior: 2.38, // optical diamond refractive index
-      thickness: 2.2,
-      attenuationColor: new THREE.Color(0x115e46),
-      attenuationDistance: 1.9,
-      iridescence: isMobileGpu ? 0.35 : 0.65,
-      iridescenceIOR: 1.7,
-      clearcoat: 1.0,
-      clearcoatRoughness: 0.02,
-      envMapIntensity: isMobileGpu ? 1.8 : 2.4,
-      flatShading: true,
-    });
-
-    const hdrMintEmissiveMat = new THREE.MeshStandardMaterial({
+    const hdrMintMat = new THREE.MeshStandardMaterial({
       color: new THREE.Color(0x5df0a8),
       emissive: new THREE.Color(0x5df0a8),
-      emissiveIntensity: 2.6, // exceeds 0.86 bloom threshold for clean photographic glow
-      roughness: 0.2,
-      metalness: 0.1,
+      emissiveIntensity: 2.7,
+      roughness: 0.15,
     });
 
-    const hdrSapphireEmissiveMat = new THREE.MeshStandardMaterial({
-      color: new THREE.Color(0x5ea2ff),
-      emissive: new THREE.Color(0x3a78ff),
-      emissiveIntensity: 2.4,
-      roughness: 0.2,
-      metalness: 0.1,
-    });
-
-    const hdrGoldEmissiveMat = new THREE.MeshStandardMaterial({
-      color: new THREE.Color(0xffdca0),
-      emissive: new THREE.Color(0xffb84d),
+    const hdrSapphireMat = new THREE.MeshStandardMaterial({
+      color: new THREE.Color(0x66b3ff),
+      emissive: new THREE.Color(0x3a82ff),
       emissiveIntensity: 2.5,
-      roughness: 0.2,
+      roughness: 0.15,
     });
 
     // =========================================================================
-    // 3. ASSEMBLE THE HYPER-REALISTIC CARBON NEURAL CORE SCULPTURE
+    // 3. ASSEMBLE THE 4-LAYER EXPLODED SMOKED-GLASS OS HARDWARE MONOLITH
     // =========================================================================
     const worldGroup = new THREE.Group();
     scene.add(worldGroup);
 
-    // Subtle Backlight Volumetric Halo behind the hardware so dark carbon edges separate cleanly from space
+    // Subtle studio backlight glow behind the stack so dark glass edges pop against deep space
     const haloMat = new THREE.ShaderMaterial({
       transparent: true,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
       uniforms: {
-        uColA: { value: new THREE.Color(0x1c4596) },
-        uColB: { value: new THREE.Color(0x1c7c54) },
+        uColA: { value: new THREE.Color(0x183c82) },
+        uColB: { value: new THREE.Color(0x19704d) },
       },
       vertexShader: `
         varying vec2 vUv;
@@ -574,278 +940,215 @@ export const NeuralCoreCanvas: React.FC = () => {
         varying vec2 vUv;
         void main() {
           float d = length(vUv - 0.5) * 2.0;
-          float a = pow(clamp(1.0 - d, 0.0, 1.0), 3.0) * 0.42;
+          float a = pow(clamp(1.0 - d, 0.0, 1.0), 3.1) * 0.36;
           vec3 c = mix(uColB, uColA, smoothstep(0.1, 0.85, d));
           gl_FragColor = vec4(c * a, a);
         }
       `,
     });
-    const haloPlane = new THREE.Mesh(new THREE.PlaneGeometry(7.2, 7.2), haloMat);
-    haloPlane.position.z = -1.2;
+    const haloPlane = new THREE.Mesh(new THREE.PlaneGeometry(7.6, 7.6), haloMat);
+    haloPlane.position.z = -1.5;
     worldGroup.add(haloPlane);
 
-    const chassisGroup = new THREE.Group();
-    chassisGroup.rotation.z = 0.24;
-    worldGroup.add(chassisGroup);
+    const stackAssembly = new THREE.Group();
+    worldGroup.add(stackAssembly);
 
-    // Internal dynamic point light illuminating inner titanium struts & crystal facets from within
-    const corePointLight = new THREE.PointLight(0x5df0a8, 4.5, 8, 1.6);
-    chassisGroup.add(corePointLight);
+    // Internal emerald core light radiating upward from the base plate through the smoked glass stack
+    const coreLight = new THREE.PointLight(0x5df0a8, 3.6, 7.5, 1.6);
+    coreLight.position.set(0, -0.2, 0);
+    stackAssembly.add(coreLight);
 
-    // --- A. INNER LIVING NEURAL SYNAPSE NETWORK & REFRACTIVE DIAMOND CRYSTAL HEART ---
-    const innerHeartGroup = new THREE.Group();
-    chassisGroup.add(innerHeartGroup);
+    const PLATE_W = 2.94;
+    const PLATE_H = 2.0;
+    const PLATE_R = 0.24;
+    const curveSegs = isMobileGpu ? 8 : 16;
 
-    // Radiant inner neural nucleus
-    const nucleusMesh = new THREE.Mesh(
-      new THREE.IcosahedronGeometry(0.24, 3),
-      new THREE.MeshStandardMaterial({
-        color: 0xffffff,
-        emissive: new THREE.Color(0x72ffc0),
-        emissiveIntensity: 3.4,
-        roughness: 0.1,
-      })
+    const frameGeo = createBeveledFrameGeometry(PLATE_W, PLATE_H, PLATE_R, 0.075, 0.042, curveSegs);
+    const glassSlabGeo = createBeveledSlabGeometry(
+      PLATE_W - 0.13,
+      PLATE_H - 0.13,
+      PLATE_R - 0.05,
+      0.026,
+      0.008,
+      curveSegs
     );
-    innerHeartGroup.add(nucleusMesh);
+    const carbonBaseGeo = createBeveledSlabGeometry(PLATE_W, PLATE_H, PLATE_R, 0.068, 0.02, curveSegs);
+    const etchedPlaneGeo = new THREE.PlaneGeometry(PLATE_W - 0.18, PLATE_H - 0.18);
+    etchedPlaneGeo.rotateX(-Math.PI / 2);
 
-    // 16 Synaptic Nodes + Curved 3D Fiber-Optic Conduits + Traveling Action-Potential Light Pulses
-    const synapseNodes: THREE.Vector3[] = [];
-    const nodeCount = 16;
-    const nodeHousingGeo = new THREE.SphereGeometry(0.048, 16, 16);
-    const nodeCoreGeo = new THREE.SphereGeometry(0.028, 12, 12);
+    const standoffCollarGeo = new THREE.CylinderGeometry(0.036, 0.036, 0.07, 14);
+    const edgeAccentGeo = new THREE.BoxGeometry(0.42, 0.012, 0.018);
 
-    for (let i = 0; i < nodeCount; i++) {
-      const y = 1 - (i / (nodeCount - 1)) * 2;
-      const rAtY = Math.sqrt(Math.max(0, 1 - y * y));
-      const theta = i * 2.39996323;
-      const rad = i % 2 === 0 ? 0.58 : 0.72;
-      const pos = new THREE.Vector3(Math.cos(theta) * rAtY * rad, y * rad, Math.sin(theta) * rAtY * rad);
-      synapseNodes.push(pos);
+    const cornerOffsets: Array<[number, number]> = [
+      [-PLATE_W / 2 + 0.19, -PLATE_H / 2 + 0.19],
+      [PLATE_W / 2 - 0.19, -PLATE_H / 2 + 0.19],
+      [-PLATE_W / 2 + 0.19, PLATE_H / 2 - 0.19],
+      [PLATE_W / 2 - 0.19, PLATE_H / 2 - 0.19],
+    ];
 
-      const collar = new THREE.Mesh(nodeHousingGeo, satinTitaniumMat);
-      collar.position.copy(pos);
-      innerHeartGroup.add(collar);
+    const layerSpecs: Array<{
+      kind: LayerThemeKind;
+      indexOffset: number; // -1.5, -0.5, +0.5, +1.5
+      isCarbonBase?: boolean;
+    }> = [
+      { kind: 'chronometer', indexOffset: -1.5, isCarbonBase: true },
+      { kind: 'heatmap', indexOffset: -0.5 },
+      { kind: 'graph', indexOffset: 0.5 },
+      { kind: 'code', indexOffset: 1.5 },
+    ];
 
-      const spark = new THREE.Mesh(
-        nodeCoreGeo,
-        i % 3 === 0 ? hdrGoldEmissiveMat : i % 2 === 0 ? hdrMintEmissiveMat : hdrSapphireEmissiveMat
-      );
-      spark.position.copy(pos).multiplyScalar(1.03);
-      innerHeartGroup.add(spark);
-    }
+    const etchedTextures: THREE.CanvasTexture[] = [];
+    const layerGroups: Array<{ group: THREE.Group; indexOffset: number }> = [];
 
-    // Build curved fiber-optic pathways & animated pulse beads
-    const fiberCurves: THREE.CatmullRomCurve3[] = [];
-    const pulseMeshes: Array<{ mesh: THREE.Mesh; curve: THREE.CatmullRomCurve3; speed: number; offset: number }> = [];
-    const fiberMat = new THREE.MeshPhysicalMaterial({
-      color: 0x3b6e6c,
-      metalness: 0.2,
-      roughness: 0.15,
-      transmission: 0.6,
-      thickness: 0.2,
-      emissive: new THREE.Color(0x164e46),
-      emissiveIntensity: 0.7,
-    });
-    const pulseGeo = new THREE.SphereGeometry(0.024, 10, 10);
+    // Central recessed silicon/emerald core die on the Base Carbon Plate
+    let chronometerRingMesh: THREE.Mesh | null = null;
 
-    for (let i = 0; i < nodeCount; i++) {
-      const a = synapseNodes[i];
-      const b = synapseNodes[(i + 3) % nodeCount];
-      const mid = a.clone().add(b).multiplyScalar(0.34); // bows inward through nucleus
-      const curve = new THREE.CatmullRomCurve3([a, mid, b]);
-      fiberCurves.push(curve);
+    layerSpecs.forEach((spec, idx) => {
+      const layerGroup = new THREE.Group();
 
-      const tubeGeo = new THREE.TubeGeometry(curve, 24, 0.009, 8, false);
-      const tubeMesh = new THREE.Mesh(tubeGeo, fiberMat);
-      innerHeartGroup.add(tubeMesh);
+      if (spec.isCarbonBase) {
+        // Solid Clearcoated 3K Carbon-Fiber Chassis Base + Anodized Perimeter Trim
+        const baseMesh = new THREE.Mesh(carbonBaseGeo, carbonBaseMat);
+        layerGroup.add(baseMesh);
 
-      const pulseMesh = new THREE.Mesh(
-        pulseGeo,
-        i % 2 === 0 ? hdrMintEmissiveMat : hdrSapphireEmissiveMat
-      );
-      innerHeartGroup.add(pulseMesh);
-      pulseMeshes.push({
-        mesh: pulseMesh,
-        curve,
-        speed: 0.28 + (i % 5) * 0.08,
-        offset: (i / nodeCount) % 1,
+        const baseTrim = new THREE.Mesh(frameGeo, anodizedGraphiteMat);
+        baseTrim.position.y = 0.024;
+        layerGroup.add(baseTrim);
+
+        // Precision machined titanium chronometer bezel ring & glowing optical die core
+        const ringGeo = new THREE.TorusGeometry(0.46, 0.018, 12, isMobileGpu ? 48 : 96);
+        ringGeo.rotateX(Math.PI / 2);
+        chronometerRingMesh = new THREE.Mesh(ringGeo, satinTitaniumMat);
+        chronometerRingMesh.position.y = 0.055;
+        layerGroup.add(chronometerRingMesh);
+
+        const dieCore = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.19, 0.22, 0.032, 6),
+          anodizedGraphiteMat
+        );
+        dieCore.position.y = 0.054;
+        layerGroup.add(dieCore);
+
+        const dieJewel = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.11, 0.11, 0.038, 6),
+          hdrMintMat
+        );
+        dieJewel.position.y = 0.056;
+        layerGroup.add(dieJewel);
+      } else {
+        // Anodized Dark-Graphite Beveled Perimeter Frame + Recessed Smoked-Obsidian Optical Glass Slab
+        const frameMesh = new THREE.Mesh(frameGeo, anodizedGraphiteMat);
+        layerGroup.add(frameMesh);
+
+        const glassMesh = new THREE.Mesh(glassSlabGeo, smokedGlassMat);
+        glassMesh.renderOrder = 2 + idx * 2;
+        layerGroup.add(glassMesh);
+      }
+
+      // Laser-Etched High-DPI Luminous Telemetry Graphic Plane
+      const tex = createEtchedLayerTexture(spec.kind, maxAniso, isMobileGpu);
+      etchedTextures.push(tex);
+
+      const etchedMat = new THREE.MeshBasicMaterial({
+        map: tex,
+        transparent: true,
+        opacity: spec.isCarbonBase ? 0.92 : 0.96,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        side: THREE.DoubleSide,
       });
-    }
+      const etchedMesh = new THREE.Mesh(etchedPlaneGeo, etchedMat);
+      etchedMesh.position.y = spec.isCarbonBase ? 0.052 : 0.022;
+      etchedMesh.renderOrder = 3 + idx * 2;
+      layerGroup.add(etchedMesh);
 
-    // Faceted Refractive Diamond-Quartz Crystal Encasing the Neural Network
-    const crystalShell = new THREE.Mesh(new THREE.IcosahedronGeometry(0.96, 1), diamondCrystalMat);
-    chassisGroup.add(crystalShell);
+      // 4 Satin-Titanium Precision Corner Alignment Collars
+      cornerOffsets.forEach(([cx, cz]) => {
+        const collar = new THREE.Mesh(standoffCollarGeo, satinTitaniumMat);
+        collar.position.set(cx, 0.005, cz);
+        layerGroup.add(collar);
+      });
 
-    // Precision Satin-Titanium Crystal Retention Cage (machined struts around crystal vertices)
-    const cageWireGeo = new THREE.IcosahedronGeometry(0.985, 1);
-    const cageEdges = new THREE.EdgesGeometry(cageWireGeo);
-    const posAttr = cageEdges.attributes.position;
-    const strutGeo = new THREE.CylinderGeometry(0.012, 0.012, 1, 8);
-    const jointGeo = new THREE.SphereGeometry(0.026, 12, 12);
-    const placedVertices = new Set<string>();
-
-    for (let i = 0; i < posAttr.count; i += 2) {
-      const v1 = new THREE.Vector3().fromBufferAttribute(posAttr, i);
-      const v2 = new THREE.Vector3().fromBufferAttribute(posAttr, i + 1);
-      const dir = v2.clone().sub(v1);
-      const len = dir.length();
-      const mid = v1.clone().add(v2).multiplyScalar(0.5);
-
-      const strut = new THREE.Mesh(strutGeo, satinTitaniumMat);
-      strut.scale.set(1, len, 1);
-      strut.position.copy(mid);
-      strut.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
-      chassisGroup.add(strut);
-
-      for (const v of [v1, v2]) {
-        const key = `${v.x.toFixed(2)},${v.y.toFixed(2)},${v.z.toFixed(2)}`;
-        if (!placedVertices.has(key)) {
-          placedVertices.add(key);
-          const joint = new THREE.Mesh(jointGeo, darkTitaniumMat);
-          joint.position.copy(v);
-          chassisGroup.add(joint);
-        }
-      }
-    }
-
-    // --- B. 12 ARTICULATED 3K CARBON-FIBER & TITANIUM ARMOR CELLS (Dodecahedral Radial Arrangement) ---
-    // Positioned along the 12 vertices of an icosahedron (dual of dodecahedron) with open windows & breathing pistons!
-    const phiGolden = (1 + Math.sqrt(5)) / 2;
-    const rawDirs = [
-      [-1, phiGolden, 0],
-      [1, phiGolden, 0],
-      [-1, -phiGolden, 0],
-      [1, -phiGolden, 0],
-      [0, -1, phiGolden],
-      [0, 1, phiGolden],
-      [0, -1, -phiGolden],
-      [0, 1, -phiGolden],
-      [phiGolden, 0, -1],
-      [phiGolden, 0, 1],
-      [-phiGolden, 0, -1],
-      [-phiGolden, 0, 1],
-    ].map((arr) => new THREE.Vector3(arr[0], arr[1], arr[2]).normalize());
-
-    const hexPlateGeo = createChamferedHexPlateGeometry(0.52, 0.085);
-    const bezelPlateGeo = createChamferedHexPlateGeometry(0.45, 0.105);
-    const pistonGeo = new THREE.CylinderGeometry(0.022, 0.028, 0.42, 12);
-
-    const armorCells: Array<{ group: THREE.Group; dir: THREE.Vector3; phase: number }> = [];
-
-    rawDirs.forEach((dir, idx) => {
-      const cellGroup = new THREE.Group();
-      const baseDist = 1.44;
-      cellGroup.position.copy(dir).multiplyScalar(baseDist);
-      cellGroup.lookAt(dir.clone().multiplyScalar(baseDist + 2));
-
-      // Main Clearcoated 3K Carbon-Fiber Beveled Armor Plate
-      const cfPlate = new THREE.Mesh(hexPlateGeo, carbonFiberMat);
-      cellGroup.add(cfPlate);
-
-      // Recessed Brushed Dark-Titanium Inner Bezel Liner
-      const tiBezel = new THREE.Mesh(bezelPlateGeo, darkTitaniumMat);
-      tiBezel.position.z = -0.015;
-      cellGroup.add(tiBezel);
-
-      // 6 Micro-Machined Satin Titanium Hex Fastener Pins on Plate Corners
-      for (let c = 0; c < 6; c++) {
-        const a = (c / 6) * Math.PI * 2 + Math.PI / 6;
-        const pin = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.13, 8), satinTitaniumMat);
-        pin.rotation.x = Math.PI / 2;
-        pin.position.set(Math.cos(a) * 0.41, Math.sin(a) * 0.41, 0.01);
-        cellGroup.add(pin);
-      }
-
-      // Glowing Micro-LED Telemetry Strip inlaid along top & bottom aperture bevel
-      const ledBar = new THREE.Mesh(
-        new THREE.BoxGeometry(0.16, 0.014, 0.02),
-        idx % 3 === 0 ? hdrSapphireEmissiveMat : hdrMintEmissiveMat
+      // Micro-LED Status Edge Pip on Front Bevel
+      const frontLed = new THREE.Mesh(
+        edgeAccentGeo,
+        idx % 2 === 0 ? hdrMintMat : hdrSapphireMat
       );
-      ledBar.position.set(0, 0.245, 0.045);
-      cellGroup.add(ledBar);
+      frontLed.position.set(0, 0.004, PLATE_H / 2 + 0.008);
+      layerGroup.add(frontLed);
 
-      // Hydraulic Titanium Mounting Piston connecting armor cell inward toward retention cage
-      const piston = new THREE.Mesh(pistonGeo, satinTitaniumMat);
-      piston.rotation.x = Math.PI / 2;
-      piston.position.set(0, 0.34, -0.24);
-      cellGroup.add(piston);
-
-      chassisGroup.add(cellGroup);
-      armorCells.push({ group: cellGroup, dir, phase: idx * 0.65 });
+      stackAssembly.add(layerGroup);
+      layerGroups.push({ group: layerGroup, indexOffset: spec.indexOffset });
     });
 
-    // --- C. THREE CONCENTRIC CNC-MACHINED AEROSPACE GIMBAL RINGS ---
-    const gimbalSystem = new THREE.Group();
-    worldGroup.add(gimbalSystem);
+    // --- VERTICAL OPTICAL GUIDE RAILS & TRAVELING DATA PULSES BETWEEN GLASS PLATES ---
+    const railGeo = new THREE.CylinderGeometry(0.009, 0.009, 1, 10);
+    const railMat = new THREE.MeshPhysicalMaterial({
+      color: 0x5c7fa6,
+      metalness: 0.7,
+      roughness: 0.18,
+      transparent: true,
+      opacity: 0.55,
+    });
+    const guideRails: THREE.Mesh[] = [];
+    cornerOffsets.forEach(([cx, cz]) => {
+      const rail = new THREE.Mesh(railGeo, railMat);
+      rail.position.set(cx, 0, cz);
+      stackAssembly.add(rail);
+      guideRails.push(rail);
+    });
 
-    // Gimbal 1 (Inner Brushed Dark-Titanium Ring with Recessed Mint Optical Track & Bearing Clamps)
-    const gimbal1 = new THREE.Group();
-    gimbal1.rotation.set(Math.PI * 0.36, 0.2, 0.15);
-    const g1Mesh = new THREE.Mesh(createMachinedGimbalGeometry(1.92, 0.095, 0.075), darkTitaniumMat);
-    gimbal1.add(g1Mesh);
-    const g1Track = new THREE.Mesh(new THREE.TorusGeometry(1.92, 0.008, 12, 128), hdrMintEmissiveMat);
-    g1Track.rotation.x = Math.PI / 2;
-    gimbal1.add(g1Track);
-    for (let b = 0; b < 4; b++) {
-      const ang = (b / 4) * Math.PI * 2;
-      const clampBlock = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.11, 0.14), satinTitaniumMat);
-      clampBlock.position.set(Math.cos(ang) * 1.92, 0, Math.sin(ang) * 1.92);
-      clampBlock.lookAt(0, 0, 0);
-      gimbal1.add(clampBlock);
-    }
-    gimbalSystem.add(gimbal1);
+    // 8 Internal vertical optical data vias carrying luminous pulses through the 4 layers
+    const viaCoords: Array<[number, number]> = [
+      [-0.82, -0.44],
+      [-0.32, 0.48],
+      [0.0, 0.0],
+      [0.44, -0.38],
+      [0.86, 0.36],
+      [-0.64, 0.22],
+      [0.62, -0.12],
+      [0.18, 0.52],
+    ];
+    const viaLineGeo = new THREE.CylinderGeometry(0.0045, 0.0045, 1, 6);
+    const viaLineMat = new THREE.MeshBasicMaterial({
+      color: 0x5df0a8,
+      transparent: true,
+      opacity: 0.22,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    const pulseGeo = new THREE.SphereGeometry(0.022, 10, 10);
 
-    // Gimbal 2 (Middle Satin Aerospace Titanium Vernier Ring with Sapphire Optical Pips)
-    const gimbal2 = new THREE.Group();
-    gimbal2.rotation.set(-Math.PI * 0.28, -0.45, 0.3);
-    const g2Mesh = new THREE.Mesh(createMachinedGimbalGeometry(2.22, 0.075, 0.11), satinTitaniumMat);
-    gimbal2.add(g2Mesh);
-    for (let n = 0; n < 12; n++) {
-      const ang = (n / 12) * Math.PI * 2;
-      const notch = new THREE.Mesh(
-        new THREE.BoxGeometry(0.03, 0.125, 0.095),
-        n % 3 === 0 ? hdrSapphireEmissiveMat : darkTitaniumMat
-      );
-      notch.position.set(Math.cos(ang) * 2.22, 0, Math.sin(ang) * 2.22);
-      notch.lookAt(0, 0, 0);
-      gimbal2.add(notch);
-    }
-    gimbalSystem.add(gimbal2);
+    const viaLines: THREE.Mesh[] = [];
+    const dataPulses: Array<{
+      mesh: THREE.Mesh;
+      x: number;
+      z: number;
+      speed: number;
+      phase: number;
+      dir: 1 | -1;
+    }> = [];
 
-    // Gimbal 3 (Outer Obsidian-Chrome Halo Ring + 8 Orbiting Knowledge Sector Satellites)
-    const gimbal3 = new THREE.Group();
-    gimbal3.rotation.set(Math.PI * 0.46, 0.72, -0.2);
-    const g3Mesh = new THREE.Mesh(createMachinedGimbalGeometry(2.56, 0.055, 0.055), obsidianChromeMat);
-    gimbal3.add(g3Mesh);
+    viaCoords.forEach(([vx, vz], i) => {
+      const vLine = new THREE.Mesh(viaLineGeo, viaLineMat);
+      vLine.position.set(vx, 0, vz);
+      stackAssembly.add(vLine);
+      viaLines.push(vLine);
 
-    // 8 Sector Satellites (precision titanium pods with crystal lenses)
-    const satCrystalGeo = new THREE.OctahedronGeometry(0.065, 0);
-    const satPodGeo = new THREE.CylinderGeometry(0.082, 0.082, 0.045, 16);
-    for (let s = 0; s < 8; s++) {
-      const ang = (s / 8) * Math.PI * 2;
-      const satGroup = new THREE.Group();
-      satGroup.position.set(Math.cos(ang) * 2.56, 0, Math.sin(ang) * 2.56);
-      satGroup.lookAt(0, 0, 0);
-
-      const pod = new THREE.Mesh(satPodGeo, darkTitaniumMat);
-      satGroup.add(pod);
-
-      const jewel = new THREE.Mesh(
-        satCrystalGeo,
-        s % 2 === 0 ? hdrMintEmissiveMat : hdrGoldEmissiveMat
-      );
-      jewel.scale.setScalar(0.58);
-      satGroup.add(jewel);
-
-      const lensCover = new THREE.Mesh(satCrystalGeo, diamondCrystalMat);
-      satGroup.add(lensCover);
-
-      gimbal3.add(satGroup);
-    }
-    gimbalSystem.add(gimbal3);
+      const pMesh = new THREE.Mesh(pulseGeo, i % 3 === 0 ? hdrSapphireMat : hdrMintMat);
+      stackAssembly.add(pMesh);
+      dataPulses.push({
+        mesh: pMesh,
+        x: vx,
+        z: vz,
+        speed: 0.45 + (i % 4) * 0.14,
+        phase: (i / viaCoords.length) % 1,
+        dir: i % 2 === 0 ? 1 : -1,
+      });
+    });
 
     // =========================================================================
-    // 4. SCROLL & INERTIAL MOTION CHOREOGRAPHY LOOP
+    // 4. SCROLL, EXPLODED-VIEW PARALLAX & LIVING MOTION LOOP
     // =========================================================================
     const prefersReduced =
       window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ||
@@ -857,11 +1160,11 @@ export const NeuralCoreCanvas: React.FC = () => {
     let curX = OVERVIEW_STOPS_X[0].v;
     let curY = OVERVIEW_STOPS_Y[0].v;
     let curS = OVERVIEW_STOPS_S[0].v;
-    let spinPhase = 0;
     let clockTime = 0;
+    let driftPhase = 0;
 
-    const ENTRY_DUR = 1.85;
-    const ENTRY_START_Y = -5.2;
+    const ENTRY_DUR = 1.8;
+    const ENTRY_START_Y = -4.8;
     let entryElapsed = prefersReduced ? ENTRY_DUR : 0;
 
     worldGroup.position.set(curX, curY + (prefersReduced ? 0 : ENTRY_START_Y), 0);
@@ -891,6 +1194,7 @@ export const NeuralCoreCanvas: React.FC = () => {
         lastTime = now;
         return;
       }
+
       const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
       lastTime = now;
 
@@ -901,6 +1205,8 @@ export const NeuralCoreCanvas: React.FC = () => {
       scene.background = isLight ? new THREE.Color(0xf2f6fc) : new THREE.Color(0x03050c);
       starField.visible = !isLight;
       haloPlane.visible = !isLight;
+      smokedGlassMat.color.setHex(isLight ? 0x16243d : 0x070d1c);
+      smokedGlassMat.opacity = isLight ? 0.82 : 0.72;
 
       // Normalized page scroll progress p in [0, 1]
       const docEl = document.documentElement;
@@ -908,7 +1214,6 @@ export const NeuralCoreCanvas: React.FC = () => {
       const pTarget = clamp(window.scrollY / maxScroll, 0, 1);
       curP += (pTarget - curP) * (reduced ? 1 : Math.min(1, dt * 4.8));
 
-      // Physical scroll-velocity inertia for mechanical aperture & gimbal spin-up!
       const instantVel = Math.abs(curP - prevP) / Math.max(0.001, dt);
       prevP = curP;
       scrollVelocity += (clamp(instantVel, 0, 2.5) - scrollVelocity) * Math.min(1, dt * 5.0);
@@ -923,7 +1228,7 @@ export const NeuralCoreCanvas: React.FC = () => {
       const targetY = sample(stopsY, curP);
       const targetS = sample(stopsS, curP);
 
-      const dampK = reduced ? 1 : Math.min(1, dt * 3.4);
+      const dampK = reduced ? 1 : Math.min(1, dt * 3.5);
       curX += (targetX - curX) * dampK;
       curY += (targetY - curY) * dampK;
       curS += (targetS - curS) * dampK;
@@ -936,52 +1241,64 @@ export const NeuralCoreCanvas: React.FC = () => {
         entryY = ENTRY_START_Y * (1 - eased);
       }
 
-      worldGroup.position.set(curX, curY + entryY, 0);
-      worldGroup.scale.setScalar(curS);
-
       if (!reduced) {
         clockTime += dt;
-        spinPhase += dt * (0.16 + scrollVelocity * 0.35);
+        driftPhase += dt * (0.14 + scrollVelocity * 0.22);
       }
 
-      // 3D Multi-Axis Rotation coupled directly to Scroll + continuous precision drift
-      chassisGroup.rotation.y = 0.65 + spinPhase + curP * Math.PI * 1.95;
-      chassisGroup.rotation.x = 0.18 + Math.sin(curP * Math.PI * 1.5) * 0.42;
+      const floatY = reduced ? 0 : Math.sin(clockTime * 1.05) * 0.055;
+      worldGroup.position.set(curX, curY + entryY + floatY, 0);
+      worldGroup.scale.setScalar(curS);
 
-      innerHeartGroup.rotation.y = -spinPhase * 1.4;
-      crystalShell.rotation.y = spinPhase * 0.35;
+      // Studio Keynote 3/4 Isometric Angle + Smooth Multi-Axis Scroll Rotation
+      // Sweeps studio softbox reflections across the beveled smoked-glass surfaces!
+      const idleSwayY = reduced ? 0 : Math.sin(driftPhase * 1.1) * 0.14;
+      const idleSwayX = reduced ? 0 : Math.cos(driftPhase * 0.85) * 0.045;
 
-      // Subtle hydraulic breathing actuation on the 12 Carbon-Fiber Armor Cells!
-      // Expands slightly as you scroll so you peer deeper into the refracting diamond crystal!
-      for (const cell of armorCells) {
-        const breathe =
-          1.44 +
-          (reduced ? 0 : Math.sin(clockTime * 1.35 + cell.phase) * 0.025) +
-          scrollVelocity * 0.065;
-        cell.group.position.copy(cell.dir).multiplyScalar(breathe);
+      stackAssembly.rotation.x = 0.56 - Math.sin(curP * Math.PI) * 0.18 + idleSwayX;
+      stackAssembly.rotation.y = -0.54 + curP * Math.PI * 1.35 + idleSwayY;
+      stackAssembly.rotation.z = 0.12 * Math.cos(curP * Math.PI * 1.2);
+
+      // Exploded-View Layer Separation:
+      // Tight architectural stack at top (gap ~0.24) -> smoothly fans open on scroll (up to ~0.56)
+      const explodeCurve = Math.sin(clamp(curP * 1.15, 0, 1) * Math.PI * 0.72);
+      const layerGap =
+        0.24 +
+        explodeCurve * 0.28 +
+        scrollVelocity * 0.055 +
+        (reduced ? 0 : Math.sin(clockTime * 1.25) * 0.012);
+
+      for (let i = 0; i < layerGroups.length; i++) {
+        const lg = layerGroups[i];
+        const wave = reduced ? 0 : Math.sin(clockTime * 1.5 - i * 0.55) * 0.012;
+        lg.group.position.y = lg.indexOffset * layerGap + wave;
       }
 
-      // Traveling neural light pulses racing along the 16 3D fiber-optic conduits
-      for (const p of pulseMeshes) {
-        const t = (clockTime * p.speed + p.offset) % 1;
-        p.curve.getPointAt(t, p.mesh.position);
+      // Scale vertical optical guide rails & vias to span cleanly from bottom plate (-1.5*gap) to top plate (+1.5*gap)
+      const totalSpan = Math.max(0.2, layerGap * 3.0);
+      for (const rail of guideRails) {
+        rail.scale.set(1, totalSpan, 1);
+      }
+      for (const vLine of viaLines) {
+        vLine.scale.set(1, totalSpan, 1);
       }
 
-      // Dynamic internal neural core pulse illumination
-      corePointLight.intensity = 4.2 + Math.sin(clockTime * 2.6) * 0.8 + scrollVelocity * 1.8;
+      // Luminous neural/data packets traveling vertically between the 4 smoked-glass OS layers
+      const halfSpan = totalSpan * 0.5;
+      for (const dp of dataPulses) {
+        const rawT = (clockTime * dp.speed + dp.phase) % 1;
+        const t = dp.dir === 1 ? rawT : 1 - rawT;
+        dp.mesh.position.set(dp.x, -halfSpan + t * totalSpan, dp.z);
+      }
 
-      // Gyroscopic aerospace gimbal rings counter-precessing in 3D
-      gimbal1.rotation.z = spinPhase * 1.35 + curP * Math.PI * 1.6;
-      gimbal1.rotation.x = Math.PI * 0.36 + curP * 0.65;
+      if (chronometerRingMesh && !reduced) {
+        chronometerRingMesh.rotation.y = clockTime * 0.35;
+      }
 
-      gimbal2.rotation.y = -0.45 - spinPhase * 0.95 - curP * Math.PI * 1.3;
-      gimbal2.rotation.z = 0.3 + Math.sin(curP * Math.PI) * 0.5;
-
-      gimbal3.rotation.z = -0.2 + spinPhase * 0.65 + curP * Math.PI * 1.1;
-      gimbal3.rotation.y = 0.72 + curP * 0.85;
+      coreLight.intensity = 3.4 + Math.sin(clockTime * 2.2) * 0.65 + scrollVelocity * 1.5;
 
       haloPlane.quaternion.copy(camera.quaternion);
-      starField.rotation.y = curP * 0.12 + clockTime * 0.006;
+      starField.rotation.y = curP * 0.1 + clockTime * 0.005;
 
       if (composer) {
         composer.render();
@@ -999,8 +1316,11 @@ export const NeuralCoreCanvas: React.FC = () => {
       studioEnv.dispose();
       cfTex.albedo.dispose();
       cfTex.normal.dispose();
-      cfTex.roughness.dispose();
-      brushedNormal.dispose();
+      etchedTextures.forEach((t) => t.dispose());
+      frameGeo.dispose();
+      glassSlabGeo.dispose();
+      carbonBaseGeo.dispose();
+      etchedPlaneGeo.dispose();
       renderer.dispose();
     };
   }, []);
