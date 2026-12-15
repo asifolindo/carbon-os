@@ -273,10 +273,15 @@ export const StudyTimerPage: React.FC = () => {
     }
   };
 
+  const toLocalDatetimeInput = (date: Date) => {
+    const pad = (n: number) => String(n).padStart(2, '0');
+    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+  };
+
   const openManualModal = (existing?: StudySessionDto) => {
     if (existing) {
       setEditingSession(existing);
-      setManualDate(new Date(existing.startTimeUtc).toISOString().slice(0, 16));
+      setManualDate(toLocalDatetimeInput(new Date(existing.startTimeUtc)));
       setManualDuration(existing.durationMinutes);
       setManualType(existing.sessionType);
       setManualTechId(existing.technologyId ?? '');
@@ -287,7 +292,7 @@ export const StudyTimerPage: React.FC = () => {
       setManualOutcome(existing.outcome);
     } else {
       setEditingSession(null);
-      setManualDate(new Date().toISOString().slice(0, 16));
+      setManualDate(toLocalDatetimeInput(new Date()));
       setManualDuration(45);
       setManualType('Learning');
       setManualTechId('');

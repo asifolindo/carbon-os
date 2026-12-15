@@ -22,6 +22,8 @@ import { useAscendMotion } from '../../hooks/useAscendMotion';
 import type { GlobalSearchHitDto } from '../../types/api';
 import { formatClock } from '../../utils/formatters';
 import { FocusTimerDrawer } from '../FocusTimerDrawer';
+import { FloatingTimerWidget } from '../FloatingTimerWidget';
+import { PomodoroPhasePromptModal } from '../PomodoroPhasePromptModal';
 import { NeuralCoreCanvas } from '../three/NeuralCoreCanvas';
 import { TopicDetailDrawer } from '../TopicDetailDrawer';
 import { Modal } from '../ui/Primitives';
@@ -558,6 +560,12 @@ export const AppShell: React.FC = () => {
 
       {/* Global Slide-Over Focus Timer Drawer */}
       <FocusTimerDrawer />
+
+      {/* Persistent Floating Mini-Clock Across Tabs */}
+      <FloatingTimerWidget />
+
+      {/* Global Pomodoro / Countdown Phase Completion Confirmation */}
+      <PomodoroPhasePromptModal />
 
       {/* Unified 360 Topic Dossier Drawer */}
       <TopicDetailDrawer />

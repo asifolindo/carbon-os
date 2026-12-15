@@ -1,5 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { api, getAuthToken, setAuthToken } from '../api/client';
+import { formatClock } from '../utils/formatters';
 import type {
   ActiveTimerStateDto,
   AuthResponseDto,
@@ -244,6 +245,27 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     return { studySeconds, breakSeconds, remainingSeconds };
   }, [timerState, nowTickMs, timerSyncedAtMs]);
+
+  // Live countdown/stopwatch in browser tab title across all tabs
+  useEffect(() => {
+    const defaultTitle = 'CARBON OS — Personal Learning Operating System';
+    if (!timerState || timerState.status === 'Idle') {
+      document.title = defaultTitle;
+      return;
+    }
+    const clock =
+      timerState.mode === 'Stopwatch'
+        ? formatClock(liveTimerSeconds.studySeconds)
+        : formatClock(liveTimerSeconds.remainingSeconds);
+    const phase = timerState.isOnBreak ? 'Break' : timerState.mode;
+    const pausedTag =
+      timerState.status === 'Paused' || timerState.status === 'BreakPaused' ? ' (Paused)' : '';
+    document.title = `${clock} • ${phase}${pausedTag} — CARBON OS`;
+
+    return () => {
+      document.title = defaultTitle;
+    };
+  }, [timerState, liveTimerSeconds]);
 
   return (
     <AppContext.Provider
