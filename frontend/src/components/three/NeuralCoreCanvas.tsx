@@ -6,77 +6,36 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 
-interface Stop {
-  p: number;
-  v: number;
-}
-
-// Overview (/) 3-stage scroll choreography:
-// Stage 1 Hero (monumental lower-center hardware showcase) -> Stage 2 Left margin -> Stage 3 Right margin
-const OVERVIEW_STOPS_X: Stop[] = [
-  { p: 0.0, v: 0.0 },
-  { p: 0.42, v: -2.85 },
-  { p: 0.86, v: 2.95 },
-  { p: 1.0, v: 2.35 },
-];
-const OVERVIEW_STOPS_Y: Stop[] = [
-  { p: 0.0, v: -2.42 },
-  { p: 0.42, v: 0.24 },
-  { p: 0.86, v: 0.14 },
-  { p: 1.0, v: 0.05 },
-];
-const OVERVIEW_STOPS_S: Stop[] = [
-  { p: 0.0, v: 1.32 },
-  { p: 0.42, v: 0.94 },
-  { p: 0.86, v: 0.9 },
-  { p: 1.0, v: 0.94 },
-];
-
-// Inner workspace modules: poised cleanly at the side, traversing & fanning open smoothly on scroll
-const WORKSPACE_STOPS_X: Stop[] = [
-  { p: 0.0, v: 3.15 },
-  { p: 0.48, v: -3.15 },
-  { p: 0.88, v: 2.85 },
-  { p: 1.0, v: 2.5 },
-];
-const WORKSPACE_STOPS_Y: Stop[] = [
-  { p: 0.0, v: 0.22 },
-  { p: 0.48, v: -0.1 },
-  { p: 0.88, v: 0.18 },
-  { p: 1.0, v: 0.06 },
-];
-const WORKSPACE_STOPS_S: Stop[] = [
-  { p: 0.0, v: 0.84 },
-  { p: 0.48, v: 0.8 },
-  { p: 0.88, v: 0.85 },
-  { p: 1.0, v: 0.88 },
-];
-
 function clamp(v: number, lo: number, hi: number): number {
   return Math.max(lo, Math.min(hi, v));
 }
 
-function sample(stops: Stop[], p: number): number {
-  if (p <= stops[0].p) return stops[0].v;
-  if (p >= stops[stops.length - 1].p) return stops[stops.length - 1].v;
-  for (let i = 0; i < stops.length - 1; i++) {
-    const a = stops[i];
-    const b = stops[i + 1];
-    if (p >= a.p && p <= b.p) {
-      const t = (p - a.p) / Math.max(0.0001, b.p - a.p);
-      const s = t * t * (3 - 2 * t);
-      return a.v + (b.v - a.v) * s;
-    }
-  }
-  return stops[stops.length - 1].v;
+function smoothstep(edge0: number, edge1: number, x: number): number {
+  const t = clamp((x - edge0) / Math.max(0.00001, edge1 - edge0), 0, 1);
+  return t * t * (3 - 2 * t);
 }
 
 /**
- * Generates a high-contrast HDR Dark-Studio Hardware Photography Environment Map
- * (key softbox, crisp architectural rim strip, sapphire kicker, pitch-black negative fill)
- * so beveled smoked glass, anodized dark metal, and clearcoated carbon catch real studio reflections.
+ * Deterministic pseudo-random generator so fracture cracks and shard trajectories
+ * look organically chaotic yet stay 100% consistent across frames and mounts.
  */
-function createLuxuryStudioEnvironment(renderer: THREE.WebGLRenderer): THREE.Texture {
+function mulberry32(seed: number) {
+  let a = seed >>> 0;
+  return function () {
+    a |= 0;
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/**
+ * High-contrast dark-studio HDR environment map (crisp overhead softboxes, icy-cyan rim light,
+ * mint kicker, and deep negative fill) so polished glass faces and raw jagged fracture edges
+ * flash realistic photographic reflections as they tumble in 3D.
+ */
+function createGlassStudioEnvironment(renderer: THREE.WebGLRenderer): THREE.Texture {
   const pmrem = new THREE.PMREMGenerator(renderer);
   pmrem.compileEquirectangularShader();
 
@@ -101,530 +60,161 @@ function createLuxuryStudioEnvironment(renderer: THREE.WebGLRenderer): THREE.Tex
     envScene.add(mesh);
   };
 
-  // Large overhead diagonal key softbox (sweeps crisp white reflection across beveled smoked glass)
-  addSoftbox(18, 9, 0xf4f8ff, 3.6, [-9, 12, 10]);
-  // Razor-thin mint rim strip light (kicks 45-degree diamond-cut bezel chamfers)
-  addSoftbox(3.5, 16, 0x5df0a8, 3.1, [12, 3, -6]);
-  // Cool sapphire side fill softbox
-  addSoftbox(11, 7, 0x4c8dff, 2.4, [8, -7, 9]);
-  // Warm subtle underside bounce
-  addSoftbox(12, 5, 0xffe4b8, 1.1, [-6, -11, -5]);
+  // Sharp studio key window softboxes (creates bright specular sweeps across tumbling glass faces)
+  addSoftbox(16, 7, 0xf7fbff, 4.4, [-8, 11, 10]);
+  addSoftbox(4, 15, 0xd8f3ff, 3.8, [11, 5, 7]);
+  // Signature Carbon-Mint rim strip light
+  addSoftbox(4, 16, 0x5df0a8, 3.3, [-12, -2, -5]);
+  // Cool deep-sapphire backlight fill
+  addSoftbox(12, 8, 0x4584ff, 2.5, [7, -9, -8]);
 
-  const rt = pmrem.fromScene(envScene, 0.035);
+  const rt = pmrem.fromScene(envScene, 0.03);
   pmrem.dispose();
   return rt.texture;
 }
 
 /**
- * Procedurally synthesizes a 2x2 Twill 3K Carbon-Fiber Weave for the base hardware substrate.
+ * Renders a high-DPI luxury skeleton-chronometer sapphire dial texture.
+ * Because every broken glass shard's UVs are mapped to its exact intact clock-face coordinates,
+ * each tumbling shard literally carries its fractured piece of the numerals, minute ticks, and sub-dials!
  */
-function createCarbonSubstrateTextures(maxAnisotropy: number, isMobile: boolean) {
-  const size = isMobile ? 256 : 512;
-  const cells = 8;
-  const cellPx = size / cells;
-
-  const albedoCanvas = document.createElement('canvas');
-  const normalCanvas = document.createElement('canvas');
-  albedoCanvas.width = normalCanvas.width = size;
-  albedoCanvas.height = normalCanvas.height = size;
-
-  const aCtx = albedoCanvas.getContext('2d')!;
-  const nCtx = normalCanvas.getContext('2d')!;
-  const aImg = aCtx.createImageData(size, size);
-  const nImg = nCtx.createImageData(size, size);
-
-  for (let y = 0; y < size; y++) {
-    const cy = Math.floor(y / cellPx);
-    const fy = (y % cellPx) / cellPx;
-    for (let x = 0; x < size; x++) {
-      const cx = Math.floor(x / cellPx);
-      const fx = (x % cellPx) / cellPx;
-      const isHorizontal = (cx + cy) % 4 < 2;
-      const across = isHorizontal ? fy : fx;
-      const along = isHorizontal ? fx : fy;
-      const gapMask = Math.sin(Math.PI * clamp(across, 0.02, 0.98));
-      const microStrand = 0.5 + 0.5 * Math.sin(across * Math.PI * 8.0);
-
-      const slopeAcross = Math.cos(across * Math.PI) * 0.3;
-      const slopeAlong = Math.cos(along * Math.PI) * 0.12;
-      const nx = isHorizontal ? -slopeAlong : -slopeAcross;
-      const ny = isHorizontal ? -slopeAcross : -slopeAlong;
-      const nz = Math.sqrt(Math.max(0.2, 1.0 - nx * nx - ny * ny));
-
-      const baseTone = isHorizontal ? 24 : 15;
-      const lum = Math.floor(clamp(Math.pow(gapMask, 0.7) * (baseTone + microStrand * 10), 6, 44));
-
-      const idx = (y * size + x) * 4;
-      aImg.data[idx] = lum;
-      aImg.data[idx + 1] = lum + 2;
-      aImg.data[idx + 2] = lum + 6;
-      aImg.data[idx + 3] = 255;
-
-      nImg.data[idx] = Math.floor((nx * 0.5 + 0.5) * 255);
-      nImg.data[idx + 1] = Math.floor((ny * 0.5 + 0.5) * 255);
-      nImg.data[idx + 2] = Math.floor((nz * 0.5 + 0.5) * 255);
-      nImg.data[idx + 3] = 255;
-    }
-  }
-
-  aCtx.putImageData(aImg, 0, 0);
-  nCtx.putImageData(nImg, 0, 0);
-
-  const prep = (canvas: HTMLCanvasElement, srgb: boolean, rep: number) => {
-    const t = new THREE.CanvasTexture(canvas);
-    t.wrapS = t.wrapT = THREE.RepeatWrapping;
-    t.repeat.set(rep, rep);
-    t.anisotropy = maxAnisotropy;
-    if (srgb) t.colorSpace = THREE.SRGBColorSpace;
-    return t;
-  };
-
-  return {
-    albedo: prep(albedoCanvas, true, 5),
-    normal: prep(normalCanvas, false, 5),
-  };
-}
-
-/**
- * Helper to draw a rounded rectangle path on a 2D canvas context.
- */
-function drawRoundRect(
-  ctx: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  w: number,
-  h: number,
-  r: number
-) {
-  ctx.beginPath();
-  ctx.moveTo(x + r, y);
-  ctx.lineTo(x + w - r, y);
-  ctx.quadraticCurveTo(x + w, y, x + w, y + r);
-  ctx.lineTo(x + w, y + h - r);
-  ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
-  ctx.lineTo(x + r, y + h);
-  ctx.quadraticCurveTo(x, y + h, x, y + h - r);
-  ctx.lineTo(x, y + r);
-  ctx.quadraticCurveTo(x, y, x + r, y);
-  ctx.closePath();
-}
-
-type LayerThemeKind = 'code' | 'graph' | 'heatmap' | 'chronometer';
-
-/**
- * Renders an ultra-crisp, high-DPI laser-etched telemetry graphic for each of the 4 OS plates:
- * - 'code': Syntax-highlighted code & own-words synthesis IDE surface
- * - 'graph': Hive Mind `shortest_path()` topological dependency graph
- * - 'heatmap': Codeforces-style 20x6 consistency matrix & spaced-repetition recall curve
- * - 'chronometer': Deep-work Pomodoro precision dial & silicon die telemetry
- */
-function createEtchedLayerTexture(
-  kind: LayerThemeKind,
-  maxAnisotropy: number,
-  isMobile: boolean
-): THREE.CanvasTexture {
-  const W = isMobile ? 512 : 1024;
-  const H = Math.round(W * 0.68); // matches 2.94 x 2.00 plate aspect ratio
-  const s = W / 1024; // scale factor
-
+function createCrystalClockDialTexture(maxAnisotropy: number, isMobile: boolean): THREE.CanvasTexture {
+  const S = isMobile ? 512 : 1024;
   const canvas = document.createElement('canvas');
-  canvas.width = W;
-  canvas.height = H;
+  canvas.width = S;
+  canvas.height = S;
   const ctx = canvas.getContext('2d')!;
-  ctx.clearRect(0, 0, W, H);
+  const scale = S / 1024;
+
+  ctx.clearRect(0, 0, S, S);
   ctx.save();
-  ctx.scale(s, s);
+  ctx.scale(scale, scale);
 
-  const vw = 1024;
-  const vh = 696;
+  const cx = 512;
+  const cy = 512;
+  const R = 486;
 
-  // Subtle etched perimeter hairline + corner registration fiducials (+)
-  ctx.strokeStyle = 'rgba(155, 185, 240, 0.22)';
-  ctx.lineWidth = 1.5;
-  drawRoundRect(ctx, 34, 30, vw - 68, vh - 60, 46);
-  ctx.stroke();
-
-  const drawFiducial = (fx: number, fy: number) => {
-    ctx.strokeStyle = 'rgba(93, 240, 168, 0.55)';
-    ctx.lineWidth = 1.6;
-    ctx.beginPath();
-    ctx.moveTo(fx - 8, fy);
-    ctx.lineTo(fx + 8, fy);
-    ctx.moveTo(fx, fy - 8);
-    ctx.lineTo(fx, fy + 8);
-    ctx.stroke();
-  };
-  drawFiducial(68, 64);
-  drawFiducial(vw - 68, 64);
-  drawFiducial(68, vh - 64);
-  drawFiducial(vw - 68, vh - 64);
-
-  // Header micro-typography bar
-  ctx.font = '700 17px "JetBrains Mono", monospace';
-  ctx.fillStyle = 'rgba(93, 240, 168, 0.92)';
-  const headerMap: Record<LayerThemeKind, [string, string]> = {
-    code: ['L04 // KNOWLEDGE SYNTHESIS & CODE', 'CARBON.OS / NOTEBOOK.CS'],
-    graph: ['L03 // HIVE MIND TOPOLOGY', 'SHORTEST_PATH(YOU, MASTERY)'],
-    heatmap: ['L02 // SPACED RETENTION MATRIX', 'INTERVALS [1D · 3D · 7D · 14D · 30D]'],
-    chronometer: ['L01 // DEEP-WORK CHRONOMETER CORE', 'POMODORO 25:00 · VERIFIED'],
-  };
-  ctx.fillText(headerMap[kind][0], 96, 72);
-  ctx.textAlign = 'right';
-  ctx.fillStyle = 'rgba(165, 190, 235, 0.65)';
-  ctx.fillText(headerMap[kind][1], vw - 96, 72);
-  ctx.textAlign = 'left';
-
-  // Divider hairline
-  ctx.strokeStyle = 'rgba(150, 180, 235, 0.16)';
-  ctx.lineWidth = 1.2;
+  // Subtle smoked-sapphire radial vignette tint (clearer in center to reveal skeleton gears, deeper at chapter ring)
+  const bgGrad = ctx.createRadialGradient(cx, cy, 70, cx, cy, R);
+  bgGrad.addColorStop(0.0, 'rgba(8, 15, 32, 0.14)');
+  bgGrad.addColorStop(0.55, 'rgba(9, 17, 36, 0.34)');
+  bgGrad.addColorStop(0.84, 'rgba(11, 20, 42, 0.62)');
+  bgGrad.addColorStop(1.0, 'rgba(6, 12, 26, 0.78)');
+  ctx.fillStyle = bgGrad;
   ctx.beginPath();
-  ctx.moveTo(86, 94);
-  ctx.lineTo(vw - 86, 94);
+  ctx.arc(cx, cy, R, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Fine concentric watchmaker guilloche hairlines
+  [468, 430, 358, 224, 148].forEach((rad, i) => {
+    ctx.strokeStyle = i === 1 ? 'rgba(93, 240, 168, 0.32)' : 'rgba(180, 205, 250, 0.18)';
+    ctx.lineWidth = i === 1 ? 1.8 : 1.1;
+    ctx.beginPath();
+    ctx.arc(cx, cy, rad, 0, Math.PI * 2);
+    ctx.stroke();
+  });
+
+  // Crosshair horology axes
+  ctx.strokeStyle = 'rgba(165, 195, 245, 0.13)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(cx - 340, cy);
+  ctx.lineTo(cx - 80, cy);
+  ctx.moveTo(cx + 80, cy);
+  ctx.lineTo(cx + 340, cy);
+  ctx.moveTo(cx, cy - 340);
+  ctx.lineTo(cx, cy - 80);
+  ctx.moveTo(cx, cy + 80);
+  ctx.lineTo(cx, cy + 340);
   ctx.stroke();
 
-  if (kind === 'code') {
-    // Left IDE Code Synthesis Panel
-    const lines: Array<Array<{ w: number; c: string }>> = [
-      [
-        { w: 68, c: '#5df0a8' },
-        { w: 115, c: '#66b3ff' },
-        { w: 170, c: '#f3f6ff' },
-        { w: 50, c: '#5df0a8' },
-      ],
-      [
-        { w: 34, c: 'transparent' },
-        { w: 86, c: '#c490ff' },
-        { w: 145, c: '#f3f6ff' },
-        { w: 96, c: '#ffd27a' },
-      ],
-      [
-        { w: 34, c: 'transparent' },
-        { w: 64, c: '#5df0a8' },
-        { w: 195, c: '#9db4df' },
-        { w: 78, c: '#5df0a8' },
-      ],
-      [
-        { w: 68, c: 'transparent' },
-        { w: 112, c: '#66b3ff' },
-        { w: 162, c: '#f3f6ff' },
-      ],
-      [
-        { w: 68, c: 'transparent' },
-        { w: 76, c: '#5df0a8' },
-        { w: 140, c: '#ffd27a' },
-        { w: 94, c: '#66b3ff' },
-      ],
-      [
-        { w: 34, c: 'transparent' },
-        { w: 46, c: '#9db4df' },
-      ],
-      [
-        { w: 84, c: '#5df0a8' },
-        { w: 155, c: '#66b3ff' },
-        { w: 125, c: '#f3f6ff' },
-      ],
-      [
-        { w: 34, c: 'transparent' },
-        { w: 105, c: '#c490ff' },
-        { w: 205, c: '#5df0a8' },
-      ],
-      [
-        { w: 34, c: 'transparent' },
-        { w: 74, c: '#66b3ff' },
-        { w: 150, c: '#9db4df' },
-        { w: 86, c: '#ffd27a' },
-      ],
-    ];
+  // 60 Precision Minute / Second Chapter Ring Ticks + 300 1/5th-Second Micro-Ticks
+  for (let i = 0; i < 300; i++) {
+    const ang = (i / 300) * Math.PI * 2 - Math.PI / 2;
+    const isHour = i % 25 === 0;
+    const isMinute = i % 5 === 0;
 
-    ctx.font = '600 15px "JetBrains Mono", monospace';
-    lines.forEach((tokens, rowIdx) => {
-      const y = 136 + rowIdx * 48;
-      ctx.fillStyle = 'rgba(140, 165, 210, 0.42)';
-      ctx.fillText(String(rowIdx + 1).padStart(2, '0'), 96, y + 12);
+    const rOuter = 464;
+    const rInner = isHour ? 426 : isMinute ? 442 : 454;
 
-      let curX = 142;
-      tokens.forEach((tok) => {
-        if (tok.c !== 'transparent') {
-          ctx.fillStyle = tok.c;
-          ctx.shadowColor = tok.c;
-          ctx.shadowBlur = tok.c === '#5df0a8' ? 12 : 4;
-          drawRoundRect(ctx, curX, y, tok.w, 13, 6.5);
-          ctx.fill();
-          ctx.shadowBlur = 0;
-        }
-        curX += tok.w + 14;
-      });
-    });
+    ctx.strokeStyle = isHour
+      ? '#f3f7ff'
+      : isMinute
+      ? 'rgba(215, 230, 255, 0.78)'
+      : 'rgba(155, 182, 230, 0.28)';
+    ctx.lineWidth = isHour ? 3.6 : isMinute ? 1.8 : 0.9;
 
-    // Right Live Verification Card inside Top Glass
-    ctx.fillStyle = 'rgba(93, 240, 168, 0.08)';
-    ctx.strokeStyle = 'rgba(93, 240, 168, 0.48)';
-    ctx.lineWidth = 1.8;
-    drawRoundRect(ctx, 620, 134, 308, 224, 22);
-    ctx.fill();
-    ctx.stroke();
-
-    ctx.font = '700 15px "JetBrains Mono", monospace';
-    ctx.fillStyle = '#5df0a8';
-    ctx.fillText('EVIDENCE PILLARS // 4/4', 648, 174);
-
-    const pillars = [
-      ['UNDERSTANDING', 1.0, '#5df0a8'],
-      ['ACTIVE RECALL', 0.92, '#5df0a8'],
-      ['SPACED RETENTION', 0.86, '#66b3ff'],
-      ['APPLIED PROJECT', 0.95, '#ffd27a'],
-    ] as const;
-
-    pillars.forEach(([lbl, pct, col], i) => {
-      const py = 208 + i * 38;
-      ctx.font = '600 12.5px "JetBrains Mono", monospace';
-      ctx.fillStyle = 'rgba(225, 236, 255, 0.8)';
-      ctx.fillText(lbl, 648, py);
-
-      ctx.fillStyle = 'rgba(150, 175, 230, 0.16)';
-      drawRoundRect(ctx, 648, py + 8, 250, 7, 3.5);
-      ctx.fill();
-
-      ctx.fillStyle = col;
-      ctx.shadowColor = col;
-      ctx.shadowBlur = 10;
-      drawRoundRect(ctx, 648, py + 8, 250 * pct, 7, 3.5);
-      ctx.fill();
-      ctx.shadowBlur = 0;
-    });
-
-    // Lower-right terminal badge
-    ctx.strokeStyle = 'rgba(102, 179, 255, 0.42)';
-    drawRoundRect(ctx, 620, 386, 308, 176, 22);
-    ctx.stroke();
-    ctx.font = '800 26px "JetBrains Mono", monospace';
-    ctx.fillStyle = '#f3f6ff';
-    ctx.fillText('shortest_path()', 648, 444);
-    ctx.font = '600 14px "JetBrains Mono", monospace';
-    ctx.fillStyle = '#5df0a8';
-    ctx.fillText('STATUS :: MASTERED · SYNCED', 648, 482);
-    ctx.fillStyle = 'rgba(165, 190, 235, 0.65)';
-    ctx.fillText('GITHUB // REPO LINKED · LIVE', 648, 514);
-  } else if (kind === 'graph') {
-    // Topological Hive Mind `shortest_path()` Constellation Schematic
-    // Subtle dot grid
-    ctx.fillStyle = 'rgba(155, 185, 240, 0.18)';
-    for (let gx = 104; gx < vw - 96; gx += 36) {
-      for (let gy = 126; gy < vh - 86; gy += 36) {
-        ctx.fillRect(gx, gy, 2, 2);
-      }
-    }
-
-    const spine: Array<[number, number, string]> = [
-      [130, 470, 'YOU'],
-      [265, 355, 'C# / TS'],
-      [415, 315, 'CORE API'],
-      [575, 235, 'EF / SQL'],
-      [735, 195, 'ARCH'],
-      [888, 365, 'MASTERY'],
-    ];
-
-    const branches: Array<[number, number, string, number, number]> = [
-      [295, 515, 'DSA', 0, 2],
-      [470, 475, 'ASYNC', 1, 3],
-      [645, 415, 'DOCKER', 3, 5],
-      [510, 155, 'TESTING', 2, 4],
-    ];
-
-    // Secondary branch links
-    ctx.lineWidth = 2.2;
-    ctx.strokeStyle = 'rgba(102, 179, 255, 0.42)';
-    branches.forEach(([bx, by, , sIdx, tIdx]) => {
-      ctx.beginPath();
-      ctx.moveTo(spine[sIdx][0], spine[sIdx][1]);
-      ctx.lineTo(bx, by);
-      ctx.lineTo(spine[tIdx][0], spine[tIdx][1]);
-      ctx.stroke();
-    });
-
-    // Primary glowing `shortest_path()` spine
-    ctx.save();
-    ctx.strokeStyle = '#5df0a8';
-    ctx.shadowColor = '#5df0a8';
-    ctx.shadowBlur = 18;
-    ctx.lineWidth = 5;
     ctx.beginPath();
-    spine.forEach(([sx, sy], i) => {
-      if (i === 0) ctx.moveTo(sx, sy);
-      else ctx.lineTo(sx, sy);
-    });
+    ctx.moveTo(cx + Math.cos(ang) * rInner, cy + Math.sin(ang) * rInner);
+    ctx.lineTo(cx + Math.cos(ang) * rOuter, cy + Math.sin(ang) * rOuter);
     ctx.stroke();
-    ctx.restore();
-
-    // Draw branch nodes
-    ctx.font = '700 13px "JetBrains Mono", monospace';
-    branches.forEach(([bx, by, lbl]) => {
-      ctx.fillStyle = '#091226';
-      ctx.strokeStyle = '#66b3ff';
-      ctx.lineWidth = 2.5;
-      ctx.beginPath();
-      ctx.arc(bx, by, 10, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-
-      ctx.fillStyle = 'rgba(190, 212, 250, 0.82)';
-      ctx.textAlign = 'center';
-      ctx.fillText(lbl, bx, by + 28);
-    });
-
-    // Draw primary spine nodes
-    ctx.font = '800 15px "JetBrains Mono", monospace';
-    spine.forEach(([sx, sy, lbl], i) => {
-      const isTerminal = i === 0 || i === spine.length - 1;
-      ctx.save();
-      ctx.shadowColor = isTerminal ? '#ffffff' : '#5df0a8';
-      ctx.shadowBlur = 18;
-      ctx.fillStyle = isTerminal ? '#ffffff' : '#5df0a8';
-      ctx.beginPath();
-      ctx.arc(sx, sy, isTerminal ? 16 : 12, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
-
-      ctx.strokeStyle = 'rgba(93, 240, 168, 0.45)';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.arc(sx, sy, isTerminal ? 25 : 20, 0, Math.PI * 2);
-      ctx.stroke();
-
-      ctx.fillStyle = '#f3f6ff';
-      ctx.textAlign = 'center';
-      ctx.fillText(lbl, sx, sy - 28);
-    });
-    ctx.textAlign = 'left';
-  } else if (kind === 'heatmap') {
-    // Codeforces-style Monthly/Yearly Consistency Matrix + Spaced Repetition Memory Curve
-    const cols = 22;
-    const rows = 6;
-    const cellW = 28;
-    const gap = 8;
-    const startX = 114;
-    const startY = 142;
-
-    for (let c = 0; c < cols; c++) {
-      for (let r = 0; r < rows; r++) {
-        // Deterministic realistic study streak pattern
-        const hash = Math.sin(c * 12.9898 + r * 78.233) * 43758.5453;
-        const frac = hash - Math.floor(hash);
-        const recencyBoost = c / cols;
-        const score = frac * 0.72 + recencyBoost * 0.38;
-
-        let fill = 'rgba(140, 170, 225, 0.12)';
-        let glow = 0;
-        if (score > 0.82) {
-          fill = '#5df0a8';
-          glow = 12;
-        } else if (score > 0.64) {
-          fill = 'rgba(93, 240, 168, 0.68)';
-          glow = 5;
-        } else if (score > 0.46) {
-          fill = 'rgba(93, 240, 168, 0.36)';
-        } else if (score > 0.3) {
-          fill = 'rgba(102, 179, 255, 0.25)';
-        }
-
-        ctx.save();
-        if (glow > 0) {
-          ctx.shadowColor = '#5df0a8';
-          ctx.shadowBlur = glow;
-        }
-        ctx.fillStyle = fill;
-        drawRoundRect(ctx, startX + c * (cellW + gap), startY + r * (cellW + gap), cellW, cellW, 6);
-        ctx.fill();
-        ctx.restore();
-      }
-    }
-
-    // Bottom Spaced-Repetition Ebbinghaus Reinforcement Waveform
-    const waveY = 535;
-    ctx.strokeStyle = 'rgba(150, 180, 235, 0.22)';
-    ctx.lineWidth = 1.4;
-    ctx.beginPath();
-    ctx.moveTo(114, waveY);
-    ctx.lineTo(vw - 114, waveY);
-    ctx.stroke();
-
-    const anchors = [114, 235, 390, 585, 815, 910];
-    ctx.save();
-    ctx.strokeStyle = '#5df0a8';
-    ctx.shadowColor = '#5df0a8';
-    ctx.shadowBlur = 14;
-    ctx.lineWidth = 3.5;
-    ctx.beginPath();
-    ctx.moveTo(anchors[0], 415);
-    for (let i = 0; i < anchors.length - 1; i++) {
-      const x0 = anchors[i];
-      const x1 = anchors[i + 1];
-      const dropY = 492 - i * 11; // retention floor rises with each spaced review!
-      ctx.quadraticCurveTo((x0 + x1) * 0.55, dropY, x1, 412);
-    }
-    ctx.stroke();
-    ctx.restore();
-
-    const labels = ['DAY 1', 'DAY 3', 'DAY 7', 'DAY 14', 'DAY 30', 'LOCKED'];
-    ctx.font = '700 13px "JetBrains Mono", monospace';
-    anchors.forEach((ax, idx) => {
-      ctx.fillStyle = '#5df0a8';
-      ctx.beginPath();
-      ctx.arc(ax, 412, 6, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = 'rgba(215, 228, 252, 0.78)';
-      ctx.fillText(labels[idx], ax - 20, waveY + 26);
-    });
-  } else {
-    // 'chronometer' Base Carbon Core Plate — Precision 60-tick Chronometer Ring & Circuit Buses
-    const cx = vw * 0.5;
-    const cy = vh * 0.53;
-    const outerR = 205;
-
-    // Horizontal left/right gold & mint circuit bus traces feeding the central chronometer
-    for (let b = -2; b <= 2; b++) {
-      const by = cy + b * 36;
-      ctx.strokeStyle = b === 0 ? 'rgba(93, 240, 168, 0.65)' : 'rgba(130, 165, 230, 0.25)';
-      ctx.lineWidth = b === 0 ? 2.6 : 1.5;
-      ctx.beginPath();
-      ctx.moveTo(96, by);
-      ctx.lineTo(cx - outerR - 26, by);
-      ctx.moveTo(cx + outerR + 26, by);
-      ctx.lineTo(vw - 96, by);
-      ctx.stroke();
-    }
-
-    // 60 radial chronometer ticks
-    for (let t = 0; t < 60; t++) {
-      const ang = (t / 60) * Math.PI * 2 - Math.PI / 2;
-      const major = t % 5 === 0;
-      const r0 = major ? outerR - 20 : outerR - 11;
-      const r1 = outerR;
-      ctx.strokeStyle = t <= 42 ? '#5df0a8' : 'rgba(160, 185, 230, 0.3)';
-      ctx.lineWidth = major ? 3 : 1.5;
-      ctx.beginPath();
-      ctx.moveTo(cx + Math.cos(ang) * r0, cy + Math.sin(ang) * r0);
-      ctx.lineTo(cx + Math.cos(ang) * r1, cy + Math.sin(ang) * r1);
-      ctx.stroke();
-    }
-
-    // Glowing active Pomodoro progress arc
-    ctx.save();
-    ctx.strokeStyle = '#5df0a8';
-    ctx.shadowColor = '#5df0a8';
-    ctx.shadowBlur = 18;
-    ctx.lineWidth = 6;
-    ctx.beginPath();
-    ctx.arc(cx, cy, outerR - 34, -Math.PI / 2, -Math.PI / 2 + Math.PI * 1.42);
-    ctx.stroke();
-    ctx.restore();
-
-    ctx.font = '800 22px "JetBrains Mono", monospace';
-    ctx.fillStyle = '#f3f6ff';
-    ctx.textAlign = 'center';
-    ctx.fillText('CARBON // CORE', cx, cy + outerR + 42);
-    ctx.textAlign = 'left';
   }
+
+  // Glowing Mint 5-Minute Luminescent Pips around outer chapter ring
+  for (let h = 0; h < 12; h++) {
+    const ang = (h / 12) * Math.PI * 2 - Math.PI / 2;
+    const px = cx + Math.cos(ang) * 476;
+    const py = cy + Math.sin(ang) * 476;
+    ctx.save();
+    ctx.fillStyle = '#5df0a8';
+    ctx.shadowColor = '#5df0a8';
+    ctx.shadowBlur = 10;
+    ctx.beginPath();
+    ctx.arc(px, py, h % 3 === 0 ? 4.5 : 3, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // Crisp Architectural Numerals (12, 01..11) etched into the sapphire crystal
+  // Note: Canvas Y goes downward, while 3D world +Y goes upward (v = 1 at +Y),
+  // and CanvasTexture has flipY = true by default, so top of canvas (y < 512) maps to +Y (12 o'clock)!
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  for (let h = 1; h <= 12; h++) {
+    const ang = (h / 12) * Math.PI * 2 - Math.PI / 2;
+    const isCardinal = h % 3 === 0;
+    const rNum = 390;
+    const nx = cx + Math.cos(ang) * rNum;
+    const ny = cy + Math.sin(ang) * rNum;
+
+    ctx.font = isCardinal
+      ? '800 34px "Inter", system-ui, sans-serif'
+      : '600 20px "JetBrains Mono", monospace';
+    ctx.fillStyle = isCardinal ? '#f5f8ff' : 'rgba(200, 218, 250, 0.78)';
+    const label = isCardinal ? String(h) : String(h).padStart(2, '0');
+    ctx.fillText(label, nx, ny);
+  }
+
+  // Upper Dial Signature Branding
+  ctx.font = '800 17px "Inter", sans-serif';
+  ctx.fillStyle = 'rgba(243, 246, 255, 0.9)';
+  ctx.fillText('C A R B O N   O S', cx, cy - 178);
+
+  ctx.font = '600 11.5px "JetBrains Mono", monospace';
+  ctx.fillStyle = 'rgba(93, 240, 168, 0.88)';
+  ctx.fillText('CHRONOMETRE // SAPPHIRE', cx, cy - 154);
+
+  // 6-O'Clock Recessed Chronograph Sub-Dial
+  const subY = cy + 166;
+  ctx.strokeStyle = 'rgba(155, 185, 240, 0.34)';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.arc(cx, subY, 68, 0, Math.PI * 2);
+  ctx.stroke();
+
+  for (let s = 0; s < 24; s++) {
+    const a = (s / 24) * Math.PI * 2 - Math.PI / 2;
+    const r0 = s % 6 === 0 ? 54 : 60;
+    ctx.strokeStyle = s % 6 === 0 ? '#5df0a8' : 'rgba(180, 205, 250, 0.38)';
+    ctx.lineWidth = s % 6 === 0 ? 2 : 1;
+    ctx.beginPath();
+    ctx.moveTo(cx + Math.cos(a) * r0, subY + Math.sin(a) * r0);
+    ctx.lineTo(cx + Math.cos(a) * 66, subY + Math.sin(a) * 66);
+    ctx.stroke();
+  }
+  ctx.font = '700 10.5px "JetBrains Mono", monospace';
+  ctx.fillStyle = 'rgba(185, 205, 242, 0.72)';
+  ctx.fillText('FOCUS · 25', cx, subY + 24);
 
   ctx.restore();
 
@@ -637,92 +227,367 @@ function createEtchedLayerTexture(
   return tex;
 }
 
-/**
- * Builds a precision rounded-rectangle 2D THREE.Shape centered at (0, 0).
- */
-function createRoundedRectShape(width: number, height: number, radius: number): THREE.Shape {
-  const x = -width / 2;
-  const y = -height / 2;
-  const shape = new THREE.Shape();
-  shape.moveTo(x + radius, y);
-  shape.lineTo(x + width - radius, y);
-  shape.quadraticCurveTo(x + width, y, x + width, y + radius);
-  shape.lineTo(x + width, y + height - radius);
-  shape.quadraticCurveTo(x + width, y + height, x + width - radius, y + height);
-  shape.lineTo(x + radius, y + height);
-  shape.quadraticCurveTo(x, y + height, x, y + height - radius);
-  shape.lineTo(x, y + radius);
-  shape.quadraticCurveTo(x, y, x + radius, y);
-  return shape;
+interface ShardData {
+  mesh: THREE.Mesh;
+  basePos: THREE.Vector3;
+  scatterVec: THREE.Vector3;
+  curlVec: THREE.Vector3;
+  rotAxis: THREE.Vector3;
+  rotSpeed: number;
+  delay: number;
+  floatPhase: number;
+  floatAmp: number;
 }
 
 /**
- * Builds a CNC-machined 45-degree diamond-chamfered perimeter bezel frame (rounded rectangle with window cutout)
- * lying flat in the XZ plane so layers stack cleanly along Y!
+ * Generates a 100% watertight, zero-gap spiderweb glass fracture decomposition of a circular crystal disk
+ * around an off-center impact point `(ix, iy)`.
+ * Every interior crack vertex is shared identically by neighboring polygons so at `shatter = 0`,
+ * the 64+ shards lock together into a completely seamless sheet of unbroken sapphire glass!
  */
-function createBeveledFrameGeometry(
-  outerW: number,
-  outerH: number,
+function buildSpiderwebCrystalShards(
+  radius: number,
+  thickness: number,
+  zBase: number,
+  impactX: number,
+  impactY: number,
+  numRays: number,
+  ringFractions: number[],
+  faceMat: THREE.Material,
+  edgeMat: THREE.Material,
+  rng: () => number,
+  uvRadius: number
+): { shards: ShardData[]; geometries: THREE.BufferGeometry[] } {
+  const shards: ShardData[] = [];
+  const geometries: THREE.BufferGeometry[] = [];
+
+  // 1. Irregular radial ray angles around 0..2*PI
+  const baseAngles: number[] = [];
+  for (let j = 0; j < numRays; j++) {
+    const jitter = (rng() - 0.5) * ((Math.PI * 2) / numRays) * 0.52;
+    baseAngles.push((j / numRays) * Math.PI * 2 + jitter);
+  }
+  baseAngles.sort((a, b) => a - b);
+
+  // 2. Build concentric fracture ring vertices V[ringIdx][rayIdx]
+  // Ring 0 is the single impact point (impactX, impactY).
+  // Outer ring (last) lies strictly on the circle of `radius` so outer perimeter is round!
+  const numRings = ringFractions.length;
+  const grid: Array<Array<[number, number]>> = [];
+
+  for (let k = 0; k < numRings; k++) {
+    const frac = ringFractions[k];
+    const isOuter = k === numRings - 1;
+    const row: Array<[number, number]> = [];
+
+    for (let j = 0; j < numRays; j++) {
+      const ang = baseAngles[j] + (isOuter ? 0 : (rng() - 0.5) * 0.11);
+      // Distance from impact point to circle boundary along ray direction `ang`
+      const dx = Math.cos(ang);
+      const dy = Math.sin(ang);
+      // Solve |(impact + t * d)|^2 = radius^2 => t^2 + 2*(impact.d)*t + (|impact|^2 - R^2) = 0
+      const b = 2 * (impactX * dx + impactY * dy);
+      const c = impactX * impactX + impactY * impactY - radius * radius;
+      const tMax = (-b + Math.sqrt(Math.max(0.001, b * b - 4 * c))) / 2;
+
+      const rFrac = isOuter ? 1.0 : clamp(frac * (0.86 + rng() * 0.28), 0.06, 0.94);
+      const t = tMax * rFrac;
+      row.push([impactX + dx * t, impactY + dy * t]);
+    }
+    grid.push(row);
+  }
+
+  // Helper to convert a 2D polygon in clock-face coordinates into an extruded 3D glass shard mesh
+  const emitPolygonShard = (pts: Array<[number, number]>, ringTier: number) => {
+    let cx = 0;
+    let cy = 0;
+    for (const [px, py] of pts) {
+      cx += px;
+      cy += py;
+    }
+    cx /= pts.length;
+    cy /= pts.length;
+
+    const shape = new THREE.Shape();
+    pts.forEach(([px, py], idx) => {
+      const lx = px - cx;
+      const ly = py - cy;
+      if (idx === 0) shape.moveTo(lx, ly);
+      else shape.lineTo(lx, ly);
+    });
+    shape.closePath();
+
+    // bevelEnabled: false guarantees vertex-for-vertex watertight fit at shatter = 0!
+    // Group 0 = front/back polished sapphire faces; Group 1 = frosted raw glass fracture walls!
+    const geo = new THREE.ExtrudeGeometry(shape, {
+      depth: thickness,
+      bevelEnabled: false,
+      curveSegments: 1,
+    });
+    geo.translate(0, 0, -thickness / 2);
+
+    // Map UVs strictly to original intact clock-face coordinates so dial numerals fracture accurately!
+    const posAttr = geo.attributes.position;
+    const uvAttr = geo.attributes.uv;
+    for (let v = 0; v < posAttr.count; v++) {
+      const wx = posAttr.getX(v) + cx;
+      const wy = posAttr.getY(v) + cy;
+      uvAttr.setXY(v, wx / (2 * uvRadius) + 0.5, wy / (2 * uvRadius) + 0.5);
+    }
+    uvAttr.needsUpdate = true;
+    geometries.push(geo);
+
+    const mesh = new THREE.Mesh(geo, [faceMat, edgeMat]);
+    const basePos = new THREE.Vector3(cx, cy, zBase);
+    mesh.position.copy(basePos);
+
+    // Compute realistic radial blast + zero-gravity scatter vector across the whole screen
+    const fromImpact = new THREE.Vector2(cx - impactX, cy - impactY);
+    const distFromImpact = Math.max(0.08, fromImpact.length());
+    const dir2 = fromImpact.normalize();
+
+    // Inner shards near impact burst forward/faster; outer shards fling wide across left/right viewport margins!
+    const spreadMag = 2.6 + rng() * 3.8 + ringTier * 0.55;
+    const zScatter = (rng() - 0.38) * 3.8 + (1 - ringTier / numRings) * 1.1;
+
+    const scatterVec = new THREE.Vector3(
+      dir2.x * spreadMag * 1.32 + (rng() - 0.5) * 1.1,
+      dir2.y * spreadMag * 0.92 + (rng() - 0.5) * 0.9,
+      zScatter
+    );
+
+    // Secondary swirling curl offset as shards drift further out
+    const curlVec = new THREE.Vector3(
+      -dir2.y * (0.7 + rng() * 1.3),
+      dir2.x * (0.7 + rng() * 1.3) - 0.35,
+      (rng() - 0.5) * 1.2
+    );
+
+    const rotAxis = new THREE.Vector3(rng() - 0.5, rng() - 0.5, rng() - 0.5).normalize();
+    const rotSpeed = (1.6 + rng() * 3.4) * (rng() > 0.5 ? 1 : -1);
+
+    // Crack propagation wave: inner impact shards break at delay ~0.0, outer ring shards ~0.04
+    const delay = clamp((distFromImpact / (radius * 1.3)) * 0.045, 0, 0.05);
+
+    shards.push({
+      mesh,
+      basePos,
+      scatterVec,
+      curlVec,
+      rotAxis,
+      rotSpeed,
+      delay,
+      floatPhase: rng() * Math.PI * 2,
+      floatAmp: 0.03 + rng() * 0.055,
+    });
+  };
+
+  // Emit inner needle shards radiating directly from the impact epicenter
+  for (let j = 0; j < numRays; j++) {
+    const jNext = (j + 1) % numRays;
+    emitPolygonShard([[impactX, impactY], grid[0][j], grid[0][jNext]], 0);
+  }
+
+  // Emit mid & outer polygonal shards (splitting ~55% of quads diagonally into sharp glass triangles/splinters)
+  for (let k = 0; k < numRings - 1; k++) {
+    const isOuterBand = k === numRings - 2;
+    for (let j = 0; j < numRays; j++) {
+      const jNext = (j + 1) % numRays;
+      const p00 = grid[k][j];
+      const p01 = grid[k][jNext];
+      const p11 = grid[k + 1][jNext];
+      const p10 = grid[k + 1][j];
+
+      if (isOuterBand) {
+        // Subdivide outer arc edge along shortest circle-perimeter arc so outer clock silhouette is smoothly round!
+        const a0 = Math.atan2(p10[1], p10[0]);
+        const a1 = Math.atan2(p11[1], p11[0]);
+        let delta = a1 - a0;
+        while (delta <= -Math.PI) delta += Math.PI * 2;
+        while (delta > Math.PI) delta -= Math.PI * 2;
+        const pArc1: [number, number] = [
+          Math.cos(a0 + delta * 0.33) * radius,
+          Math.sin(a0 + delta * 0.33) * radius,
+        ];
+        const pArc2: [number, number] = [
+          Math.cos(a0 + delta * 0.67) * radius,
+          Math.sin(a0 + delta * 0.67) * radius,
+        ];
+
+        if (rng() > 0.42) {
+          emitPolygonShard([p00, p01, pArc2, pArc1, p10], k + 1);
+          emitPolygonShard([p01, p11, pArc2], k + 1);
+        } else {
+          emitPolygonShard([p00, p01, p11, pArc2, pArc1, p10], k + 1);
+        }
+      } else if (rng() > 0.45) {
+        // Diagonal fracture split into 2 razor-sharp triangular glass shards
+        emitPolygonShard([p00, p01, p11], k + 1);
+        emitPolygonShard([p00, p11, p10], k + 1);
+      } else {
+        emitPolygonShard([p00, p01, p11, p10], k + 1);
+      }
+    }
+  }
+
+  return { shards, geometries };
+}
+
+/**
+ * Builds 16 fractured CNC-machined outer watch-case bezel arc segments that lock into a
+ * seamless circular ring at `shatter = 0` and break apart into heavy curved metal/glass arcs on scroll!
+ */
+function buildSegmentedBezelCase(
+  innerR: number,
   outerR: number,
-  frameBorder: number,
   thickness: number,
-  curveSegs: number
-): THREE.ExtrudeGeometry {
-  const shape = createRoundedRectShape(outerW, outerH, outerR);
-  const innerW = outerW - frameBorder * 2;
-  const innerH = outerH - frameBorder * 2;
-  const innerR = Math.max(0.04, outerR - frameBorder * 0.8);
+  numSegments: number,
+  bezelMat: THREE.Material,
+  markerMat: THREE.Material,
+  rng: () => number
+): { shards: ShardData[]; geometries: THREE.BufferGeometry[] } {
+  const shards: ShardData[] = [];
+  const geometries: THREE.BufferGeometry[] = [];
 
-  const hole = new THREE.Path();
-  const hx = -innerW / 2;
-  const hy = -innerH / 2;
-  hole.moveTo(hx + innerR, hy);
-  hole.lineTo(hx + innerW - innerR, hy);
-  hole.quadraticCurveTo(hx + innerW, hy, hx + innerW, hy + innerR);
-  hole.lineTo(hx + innerW, hy + innerH - innerR);
-  hole.quadraticCurveTo(hx + innerW, hy + innerH, hx + innerW - innerR, hy + innerH);
-  hole.lineTo(hx + innerR, hy + innerH);
-  hole.quadraticCurveTo(hx, hy + innerH, hx, hy + innerH - innerR);
-  hole.lineTo(hx, hy + innerR);
-  hole.quadraticCurveTo(hx, hy, hx + innerR, hy);
-  shape.holes.push(hole);
+  const angles: number[] = [];
+  for (let i = 0; i < numSegments; i++) {
+    angles.push((i / numSegments) * Math.PI * 2 + (rng() - 0.5) * 0.08);
+  }
+  angles.sort((a, b) => a - b);
 
-  const geo = new THREE.ExtrudeGeometry(shape, {
-    depth: thickness,
-    bevelEnabled: true,
-    bevelThickness: 0.016,
-    bevelSize: 0.016,
-    bevelSegments: 3,
-    curveSegments: curveSegs,
-  });
-  geo.center();
-  geo.rotateX(-Math.PI / 2); // Lay flat in XZ plane (thickness along Y)
-  return geo;
+  const subArcSteps = 5;
+
+  for (let i = 0; i < numSegments; i++) {
+    const aStart = angles[i];
+    let aEnd = angles[(i + 1) % numSegments];
+    if (aEnd <= aStart) aEnd += Math.PI * 2;
+
+    const pts: Array<[number, number]> = [];
+    for (let s = 0; s <= subArcSteps; s++) {
+      const a = aStart + ((aEnd - aStart) * s) / subArcSteps;
+      pts.push([Math.cos(a) * outerR, Math.sin(a) * outerR]);
+    }
+    for (let s = subArcSteps; s >= 0; s--) {
+      const a = aStart + ((aEnd - aStart) * s) / subArcSteps;
+      pts.push([Math.cos(a) * innerR, Math.sin(a) * innerR]);
+    }
+
+    let cx = 0;
+    let cy = 0;
+    for (const [px, py] of pts) {
+      cx += px;
+      cy += py;
+    }
+    cx /= pts.length;
+    cy /= pts.length;
+
+    const shape = new THREE.Shape();
+    pts.forEach(([px, py], idx) => {
+      if (idx === 0) shape.moveTo(px - cx, py - cy);
+      else shape.lineTo(px - cx, py - cy);
+    });
+    shape.closePath();
+
+    const geo = new THREE.ExtrudeGeometry(shape, {
+      depth: thickness,
+      bevelEnabled: false,
+      curveSegments: 1,
+    });
+    geo.translate(0, 0, -thickness / 2);
+    geometries.push(geo);
+
+    const segMesh = new THREE.Mesh(geo, bezelMat);
+
+    // Attach any 12-hour applied baton lugs that fall within this bezel arc segment
+    for (let h = 0; h < 12; h++) {
+      let hAng = (h / 12) * Math.PI * 2;
+      if (hAng < aStart) hAng += Math.PI * 2;
+      if (hAng >= aStart && hAng < aEnd) {
+        const lugGeo = new THREE.BoxGeometry(h % 3 === 0 ? 0.055 : 0.032, 0.13, thickness + 0.03);
+        geometries.push(lugGeo);
+        const lug = new THREE.Mesh(lugGeo, markerMat);
+        const rMid = (innerR + outerR) * 0.5 - 0.02;
+        lug.position.set(Math.cos(hAng) * rMid - cx, Math.sin(hAng) * rMid - cy, 0.01);
+        lug.rotation.z = hAng - Math.PI / 2;
+        segMesh.add(lug);
+      }
+    }
+
+    const basePos = new THREE.Vector3(cx, cy, 0);
+    segMesh.position.copy(basePos);
+
+    const aMid = (aStart + aEnd) * 0.5;
+    const radialDir = new THREE.Vector2(Math.cos(aMid), Math.sin(aMid));
+    const spread = 3.2 + rng() * 2.8;
+
+    shards.push({
+      mesh: segMesh,
+      basePos,
+      scatterVec: new THREE.Vector3(
+        radialDir.x * spread * 1.28,
+        radialDir.y * spread * 0.92,
+        (rng() - 0.55) * 3.1
+      ),
+      curlVec: new THREE.Vector3(-radialDir.y * 0.9, radialDir.x * 0.9, (rng() - 0.5) * 0.8),
+      rotAxis: new THREE.Vector3(rng() - 0.5, rng() - 0.5, rng() - 0.5).normalize(),
+      rotSpeed: (1.1 + rng() * 2.1) * (rng() > 0.5 ? 1 : -1),
+      delay: 0.035 + rng() * 0.03,
+      floatPhase: rng() * Math.PI * 2,
+      floatAmp: 0.025 + rng() * 0.04,
+    });
+  }
+
+  return { shards, geometries };
 }
 
 /**
- * Builds a precision diamond-chamfered solid rounded-rectangle slab (for smoked optical glass & carbon base)
- * lying flat in the XZ plane.
+ * Builds a precision skeletonized horology gear wheel with machined spokes and outer teeth.
  */
-function createBeveledSlabGeometry(
-  w: number,
-  h: number,
-  r: number,
-  thickness: number,
-  bevel: number,
-  curveSegs: number
+function createSkeletonGearGeometry(
+  radius: number,
+  teeth: number,
+  thickness: number
 ): THREE.ExtrudeGeometry {
-  const shape = createRoundedRectShape(w, h, r);
+  const shape = new THREE.Shape();
+  const innerRim = radius * 0.78;
+  const toothH = radius * 0.09;
+  const steps = teeth * 4;
+
+  for (let i = 0; i <= steps; i++) {
+    const a = (i / steps) * Math.PI * 2;
+    const mod = i % 4;
+    const r = mod === 1 || mod === 2 ? radius + toothH : radius;
+    const x = Math.cos(a) * r;
+    const y = Math.sin(a) * r;
+    if (i === 0) shape.moveTo(x, y);
+    else shape.lineTo(x, y);
+  }
+  shape.closePath();
+
+  // 5 skeletonized triangular cutouts between spokes
+  const spokes = 5;
+  const hubR = radius * 0.24;
+  for (let s = 0; s < spokes; s++) {
+    const a0 = (s / spokes) * Math.PI * 2 + 0.14;
+    const a1 = ((s + 1) / spokes) * Math.PI * 2 - 0.14;
+    if (a1 <= a0) continue;
+    const hole = new THREE.Path();
+    hole.moveTo(Math.cos(a0) * hubR, Math.sin(a0) * hubR);
+    hole.lineTo(Math.cos(a0) * innerRim, Math.sin(a0) * innerRim);
+    const aMid = (a0 + a1) * 0.5;
+    hole.lineTo(Math.cos(aMid) * innerRim, Math.sin(aMid) * innerRim);
+    hole.lineTo(Math.cos(a1) * innerRim, Math.sin(a1) * innerRim);
+    hole.lineTo(Math.cos(a1) * hubR, Math.sin(a1) * hubR);
+    hole.closePath();
+    shape.holes.push(hole);
+  }
+
   const geo = new THREE.ExtrudeGeometry(shape, {
     depth: thickness,
-    bevelEnabled: true,
-    bevelThickness: bevel,
-    bevelSize: bevel,
-    bevelSegments: 3,
-    curveSegments: curveSegs,
+    bevelEnabled: false,
+    curveSegments: 1,
   });
-  geo.center();
-  geo.rotateX(-Math.PI / 2);
+  geo.translate(0, 0, -thickness / 2);
   return geo;
 }
 
@@ -765,18 +630,17 @@ export const NeuralCoreCanvas: React.FC = () => {
     renderer.setPixelRatio(dpr);
     renderer.setSize(initW, initH);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.18;
+    renderer.toneMappingExposure = 1.22;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
 
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x03050c);
 
-    // Studio HDR Environment Map for photographic glass & anodized-metal reflections
-    const studioEnv = createLuxuryStudioEnvironment(renderer);
+    const studioEnv = createGlassStudioEnvironment(renderer);
     scene.environment = studioEnv;
 
-    const camera = new THREE.PerspectiveCamera(35, initW / initH, 0.1, 200);
-    camera.position.set(0, 0, 9.2);
+    const camera = new THREE.PerspectiveCamera(36, initW / initH, 0.1, 200);
+    camera.position.set(0, 0, 9.4);
     scene.add(camera);
 
     let composer: EffectComposer | null = null;
@@ -789,51 +653,53 @@ export const NeuralCoreCanvas: React.FC = () => {
 
       bloomPass = new UnrealBloomPass(
         new THREE.Vector2(initW, initH),
-        0.24, // restrained optical glow on HDR laser-etched traces & pulses
-        0.45,
-        1.05
+        0.26, // diamond specular glint & crack-ignition glow
+        0.44,
+        1.02
       );
       composer.addPass(bloomPass);
       composer.addPass(new OutputPass());
     }
 
-    // Studio Three-Point Key / Rim / Kicker Lighting
-    const keyLight = new THREE.DirectionalLight(0xf6f9ff, 2.1);
-    keyLight.position.set(-6, 9, 8);
+    // Studio Lighting for Glass Refraction, Bevel Glints & Metallic Horology
+    const keyLight = new THREE.DirectionalLight(0xffffff, 2.35);
+    keyLight.position.set(-6, 8, 9);
     scene.add(keyLight);
 
-    const mintRimLight = new THREE.DirectionalLight(0x5df0a8, 1.45);
-    mintRimLight.position.set(7, 4, -6);
-    scene.add(mintRimLight);
+    const iceRimLight = new THREE.DirectionalLight(0xc9f4ff, 1.75);
+    iceRimLight.position.set(8, 5, -5);
+    scene.add(iceRimLight);
 
-    const sapphireFillLight = new THREE.DirectionalLight(0x4d8eff, 1.05);
-    sapphireFillLight.position.set(5, -6, 6);
-    scene.add(sapphireFillLight);
+    const mintAccentLight = new THREE.DirectionalLight(0x5df0a8, 1.35);
+    mintAccentLight.position.set(-7, -5, 6);
+    scene.add(mintAccentLight);
 
     // =========================================================================
-    // 1. DEEP-SPACE SUBTLE AMBIENT STARFIELD
+    // 1. DEEP-SPACE AMBIENT STARFIELD
     // =========================================================================
-    const starCount = isMobileGpu ? 500 : 1000;
+    const starCount = isMobileGpu ? 450 : 950;
     const starPos = new Float32Array(starCount * 3);
     const starColors = new Float32Array(starCount * 3);
+    const rng = mulberry32(20261215);
+
     for (let i = 0; i < starCount; i++) {
-      const u = Math.random();
-      const v = Math.random();
+      const u = rng();
+      const v = rng();
       const theta = 2 * Math.PI * u;
       const phi = Math.acos(2 * v - 1);
-      const r = 68 + Math.random() * 24;
+      const r = 68 + rng() * 24;
       starPos[i * 3] = r * Math.sin(phi) * Math.cos(theta);
       starPos[i * 3 + 1] = r * Math.sin(phi) * Math.sin(theta);
       starPos[i * 3 + 2] = r * Math.cos(phi);
 
-      const tint = Math.random();
+      const tint = rng();
       const c =
-        tint > 0.86
+        tint > 0.85
           ? new THREE.Color(0x88f5c4)
-          : tint > 0.62
-          ? new THREE.Color(0x9fc2ff)
-          : new THREE.Color(0xdbe6ff);
-      const b = 0.25 + Math.random() * 0.65;
+          : tint > 0.6
+          ? new THREE.Color(0xa6c8ff)
+          : new THREE.Color(0xe0eaff);
+      const b = 0.25 + rng() * 0.65;
       starColors[i * 3] = c.r * b;
       starColors[i * 3 + 1] = c.g * b;
       starColors[i * 3 + 2] = c.b * b;
@@ -845,87 +711,113 @@ export const NeuralCoreCanvas: React.FC = () => {
       size: 0.13,
       vertexColors: true,
       transparent: true,
-      opacity: 0.72,
+      opacity: 0.68,
       depthWrite: false,
     });
     const starField = new THREE.Points(starGeo, starMat);
     scene.add(starField);
 
     // =========================================================================
-    // 2. PBR MATERIALS (Smoked Obsidian Glass, Anodized Graphite, Satin Titanium, 3K Carbon)
+    // 2. SAPPHIRE GLASS, RAW FRACTURE EDGE & WATCHMAKER METALS
     // =========================================================================
     const maxAniso = Math.min(isMobileGpu ? 2 : 8, renderer.capabilities.getMaxAnisotropy());
-    const cfTex = createCarbonSubstrateTextures(maxAniso, isMobileGpu);
+    const clockDialTex = createCrystalClockDialTexture(maxAniso, isMobileGpu);
 
-    const carbonBaseMat = new THREE.MeshPhysicalMaterial({
-      map: cfTex.albedo,
-      normalMap: cfTex.normal,
-      normalScale: new THREE.Vector2(0.26, 0.26),
-      metalness: 0.28,
-      roughness: 0.34,
-      clearcoat: 1.0,
-      clearcoatRoughness: 0.12,
-      envMapIntensity: 1.35,
-    });
-
-    const anodizedGraphiteMat = new THREE.MeshPhysicalMaterial({
-      color: new THREE.Color(0x161d2b),
-      metalness: 0.92,
-      roughness: 0.22,
-      clearcoat: 0.45,
-      clearcoatRoughness: 0.18,
-      envMapIntensity: 1.55,
-    });
-
-    const satinTitaniumMat = new THREE.MeshPhysicalMaterial({
-      color: new THREE.Color(0x8a99b5),
-      metalness: 0.96,
-      roughness: 0.24,
-      envMapIntensity: 1.45,
-    });
-
-    // Smoked Obsidian Optical Glass: transparent physical glass with razor-sharp studio clearcoat reflection!
-    const smokedGlassMat = new THREE.MeshPhysicalMaterial({
-      color: new THREE.Color(0x070d1c),
-      metalness: 0.06,
-      roughness: 0.05,
+    // Group 0: Polished Smoked-Sapphire Crystal Face (carries the fractured clock dial markings!)
+    const frontCrystalFaceMat = new THREE.MeshPhysicalMaterial({
+      map: clockDialTex,
+      color: new THREE.Color(0xdbeaff),
+      metalness: 0.04,
+      roughness: 0.025,
       transparent: true,
-      opacity: 0.72,
+      opacity: 0.86,
       clearcoat: 1.0,
-      clearcoatRoughness: 0.03,
-      reflectivity: 0.95,
-      envMapIntensity: 2.1,
+      clearcoatRoughness: 0.015,
+      reflectivity: 1.0,
+      ior: 1.77, // Sapphire optical index
+      envMapIntensity: 2.65,
+      side: THREE.DoubleSide,
       depthWrite: false,
     });
 
-    const hdrMintMat = new THREE.MeshStandardMaterial({
-      color: new THREE.Color(0x5df0a8),
-      emissive: new THREE.Color(0x5df0a8),
-      emissiveIntensity: 2.7,
-      roughness: 0.15,
+    // Back Exhibition Sapphire Crystal Face (clear smoked glass without dial numerals)
+    const backCrystalFaceMat = new THREE.MeshPhysicalMaterial({
+      color: new THREE.Color(0x13223b),
+      metalness: 0.05,
+      roughness: 0.03,
+      transparent: true,
+      opacity: 0.52,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.02,
+      reflectivity: 1.0,
+      ior: 1.77,
+      envMapIntensity: 2.4,
+      side: THREE.DoubleSide,
+      depthWrite: false,
     });
 
-    const hdrSapphireMat = new THREE.MeshStandardMaterial({
-      color: new THREE.Color(0x66b3ff),
-      emissive: new THREE.Color(0x3a82ff),
+    // Group 1: Raw Frosted Glass Fracture Walls!
+    // Invisible at shatter = 0 (so intact crystal has ZERO internal seam lines!),
+    // then flashes icy-mint on impact and gleams like real snapped tempered glass edges!
+    const fractureEdgeMat = new THREE.MeshPhysicalMaterial({
+      color: new THREE.Color(0xe6f9ff),
+      metalness: 0.12,
+      roughness: 0.16,
+      transparent: true,
+      opacity: 0.0,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.05,
+      envMapIntensity: 3.4,
+      emissive: new THREE.Color(0x5df0a8),
+      emissiveIntensity: 0.0,
+      depthWrite: false,
+    });
+
+    const brushedTitaniumCaseMat = new THREE.MeshPhysicalMaterial({
+      color: new THREE.Color(0x1b2436),
+      metalness: 0.93,
+      roughness: 0.22,
+      clearcoat: 0.5,
+      clearcoatRoughness: 0.16,
+      envMapIntensity: 1.7,
+    });
+
+    const rhodiumSilverMat = new THREE.MeshPhysicalMaterial({
+      color: new THREE.Color(0xd7e2f4),
+      metalness: 0.97,
+      roughness: 0.14,
+      envMapIntensity: 2.1,
+    });
+
+    const warmGoldGearMat = new THREE.MeshPhysicalMaterial({
+      color: new THREE.Color(0xe5c185),
+      metalness: 0.94,
+      roughness: 0.2,
+      envMapIntensity: 1.8,
+    });
+
+    const lumeMintMat = new THREE.MeshStandardMaterial({
+      color: new THREE.Color(0x5df0a8),
+      emissive: new THREE.Color(0x5df0a8),
       emissiveIntensity: 2.5,
-      roughness: 0.15,
+      roughness: 0.18,
     });
 
     // =========================================================================
-    // 3. ASSEMBLE THE 4-LAYER EXPLODED SMOKED-GLASS OS HARDWARE MONOLITH
+    // 3. ASSEMBLE THE SHATTERING SKELETON GLASS CHRONOMETER
     // =========================================================================
     const worldGroup = new THREE.Group();
     scene.add(worldGroup);
 
-    // Subtle studio backlight glow behind the stack so dark glass edges pop against deep space
+    // Subtle atmospheric backlight behind the intact clock (fades gracefully as clock scatters wide)
     const haloMat = new THREE.ShaderMaterial({
       transparent: true,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
       uniforms: {
-        uColA: { value: new THREE.Color(0x183c82) },
-        uColB: { value: new THREE.Color(0x19704d) },
+        uColA: { value: new THREE.Color(0x183d86) },
+        uColB: { value: new THREE.Color(0x18734f) },
+        uOpacity: { value: 0.38 },
       },
       vertexShader: `
         varying vec2 vUv;
@@ -937,238 +829,238 @@ export const NeuralCoreCanvas: React.FC = () => {
       fragmentShader: `
         uniform vec3 uColA;
         uniform vec3 uColB;
+        uniform float uOpacity;
         varying vec2 vUv;
         void main() {
           float d = length(vUv - 0.5) * 2.0;
-          float a = pow(clamp(1.0 - d, 0.0, 1.0), 3.1) * 0.36;
+          float a = pow(clamp(1.0 - d, 0.0, 1.0), 3.0) * uOpacity;
           vec3 c = mix(uColB, uColA, smoothstep(0.1, 0.85, d));
           gl_FragColor = vec4(c * a, a);
         }
       `,
     });
-    const haloPlane = new THREE.Mesh(new THREE.PlaneGeometry(7.6, 7.6), haloMat);
-    haloPlane.position.z = -1.5;
+    const haloPlane = new THREE.Mesh(new THREE.PlaneGeometry(7.0, 7.0), haloMat);
+    haloPlane.position.z = -1.2;
     worldGroup.add(haloPlane);
 
-    const stackAssembly = new THREE.Group();
-    worldGroup.add(stackAssembly);
+    const clockRoot = new THREE.Group();
+    worldGroup.add(clockRoot);
 
-    // Internal emerald core light radiating upward from the base plate through the smoked glass stack
-    const coreLight = new THREE.PointLight(0x5df0a8, 3.6, 7.5, 1.6);
-    coreLight.position.set(0, -0.2, 0);
-    stackAssembly.add(coreLight);
+    const impactLight = new THREE.PointLight(0x7affc6, 2.2, 9, 1.5);
+    impactLight.position.set(0.32, -0.22, 0.35);
+    clockRoot.add(impactLight);
 
-    const PLATE_W = 2.94;
-    const PLATE_H = 2.0;
-    const PLATE_R = 0.24;
-    const curveSegs = isMobileGpu ? 8 : 16;
+    const disposableGeos: THREE.BufferGeometry[] = [];
+    const allShards: ShardData[] = [];
 
-    const frameGeo = createBeveledFrameGeometry(PLATE_W, PLATE_H, PLATE_R, 0.075, 0.042, curveSegs);
-    const glassSlabGeo = createBeveledSlabGeometry(
-      PLATE_W - 0.13,
-      PLATE_H - 0.13,
-      PLATE_R - 0.05,
-      0.026,
-      0.008,
-      curveSegs
+    const CLOCK_R = 1.82;
+
+    // --- A. FRONT SMOKED-SAPPHIRE DIAL CRYSTAL (~72 Seamless Spiderweb Glass Shards) ---
+    const frontBuild = buildSpiderwebCrystalShards(
+      CLOCK_R,
+      0.088, // substantial 3D crystal thickness so fracture edges gleam!
+      0.16,  // front crystal plane Z
+      0.34,  // off-center impact point X (near 4 o'clock for dramatic asymmetric spiderweb!)
+      -0.24, // off-center impact point Y
+      isMobileGpu ? 12 : 16,
+      [0.18, 0.42, 0.71, 1.0],
+      frontCrystalFaceMat,
+      fractureEdgeMat,
+      rng,
+      CLOCK_R
     );
-    const carbonBaseGeo = createBeveledSlabGeometry(PLATE_W, PLATE_H, PLATE_R, 0.068, 0.02, curveSegs);
-    const etchedPlaneGeo = new THREE.PlaneGeometry(PLATE_W - 0.18, PLATE_H - 0.18);
-    etchedPlaneGeo.rotateX(-Math.PI / 2);
+    frontBuild.shards.forEach((s) => {
+      s.mesh.renderOrder = 6;
+      clockRoot.add(s.mesh);
+      allShards.push(s);
+    });
+    disposableGeos.push(...frontBuild.geometries);
 
-    const standoffCollarGeo = new THREE.CylinderGeometry(0.036, 0.036, 0.07, 14);
-    const edgeAccentGeo = new THREE.BoxGeometry(0.42, 0.012, 0.018);
+    // --- B. BACK EXHIBITION SAPPHIRE CRYSTAL (~24 Deeper Glass Shards for Full 3D Depth) ---
+    const backBuild = buildSpiderwebCrystalShards(
+      CLOCK_R * 0.96,
+      0.065,
+      -0.16, // exhibition caseback plane Z
+      -0.25,
+      0.2,
+      isMobileGpu ? 8 : 10,
+      [0.44, 1.0],
+      backCrystalFaceMat,
+      fractureEdgeMat,
+      rng,
+      CLOCK_R
+    );
+    backBuild.shards.forEach((s) => {
+      s.mesh.renderOrder = 2;
+      // Push back-crystal shards slightly deeper in -Z on scatter for rich multi-plane parallax
+      s.scatterVec.z -= 1.1;
+      clockRoot.add(s.mesh);
+      allShards.push(s);
+    });
+    disposableGeos.push(...backBuild.geometries);
 
-    const cornerOffsets: Array<[number, number]> = [
-      [-PLATE_W / 2 + 0.19, -PLATE_H / 2 + 0.19],
-      [PLATE_W / 2 - 0.19, -PLATE_H / 2 + 0.19],
-      [-PLATE_W / 2 + 0.19, PLATE_H / 2 - 0.19],
-      [PLATE_W / 2 - 0.19, PLATE_H / 2 - 0.19],
+    // --- C. 16 FRACTURED BRUSHED-TITANIUM OUTER BEZEL CASE SEGMENTS ---
+    const bezelBuild = buildSegmentedBezelCase(
+      CLOCK_R - 0.03,
+      CLOCK_R + 0.17,
+      0.36,
+      isMobileGpu ? 12 : 16,
+      brushedTitaniumCaseMat,
+      rhodiumSilverMat,
+      rng
+    );
+    bezelBuild.shards.forEach((s) => {
+      clockRoot.add(s.mesh);
+      allShards.push(s);
+    });
+    disposableGeos.push(...bezelBuild.geometries);
+
+    // --- D. EXPOSED SKELETON MECHANICAL MOVEMENT GEARS (Separate & Float in Zero-G on Shatter!) ---
+    const mainGearGeo = createSkeletonGearGeometry(0.76, 36, 0.042);
+    const secGearGeo = createSkeletonGearGeometry(0.46, 24, 0.04);
+    const balanceWheelGeo = createSkeletonGearGeometry(0.38, 18, 0.035);
+    disposableGeos.push(mainGearGeo, secGearGeo, balanceWheelGeo);
+
+    const mainGear = new THREE.Mesh(mainGearGeo, rhodiumSilverMat);
+    const secGear = new THREE.Mesh(secGearGeo, warmGoldGearMat);
+    const balanceWheel = new THREE.Mesh(balanceWheelGeo, warmGoldGearMat);
+
+    const gearSpecs = [
+      {
+        mesh: mainGear,
+        base: new THREE.Vector3(0, 0, -0.03),
+        scatter: new THREE.Vector3(-1.35, 0.85, -1.6),
+        axis: new THREE.Vector3(0.4, 0.7, 0.2).normalize(),
+        spinRate: 0.08,
+      },
+      {
+        mesh: secGear,
+        base: new THREE.Vector3(0.62, 0.56, -0.07),
+        scatter: new THREE.Vector3(1.95, 1.35, -1.2),
+        axis: new THREE.Vector3(-0.6, 0.4, 0.5).normalize(),
+        spinRate: -0.18,
+      },
+      {
+        mesh: balanceWheel,
+        base: new THREE.Vector3(-0.58, -0.52, -0.06),
+        scatter: new THREE.Vector3(-2.1, -1.25, -0.9),
+        axis: new THREE.Vector3(0.5, -0.5, 0.4).normalize(),
+        spinRate: 2.4, // rapid oscillating balance escapement
+      },
     ];
+    gearSpecs.forEach((g) => {
+      g.mesh.position.copy(g.base);
+      clockRoot.add(g.mesh);
+    });
 
-    const layerSpecs: Array<{
-      kind: LayerThemeKind;
-      indexOffset: number; // -1.5, -0.5, +0.5, +1.5
-      isCarbonBase?: boolean;
-    }> = [
-      { kind: 'chronometer', indexOffset: -1.5, isCarbonBase: true },
-      { kind: 'heatmap', indexOffset: -0.5 },
-      { kind: 'graph', indexOffset: 0.5 },
-      { kind: 'code', indexOffset: 1.5 },
-    ];
+    // --- E. LIVE REAL-TIME TICKING CLOCK HANDS (Detach & Float Amidst Shards on Scroll!) ---
+    const createWatchHand = (
+      length: number,
+      tail: number,
+      width: number,
+      zPos: number,
+      bodyMat: THREE.Material,
+      hasLumeStrip: boolean
+    ) => {
+      const handGroup = new THREE.Group();
+      handGroup.position.set(0, 0, zPos);
 
-    const etchedTextures: THREE.CanvasTexture[] = [];
-    const layerGroups: Array<{ group: THREE.Group; indexOffset: number }> = [];
+      // Tapered Dauphine sword hand blade
+      const shape = new THREE.Shape();
+      shape.moveTo(-width * 0.55, -tail);
+      shape.lineTo(width * 0.55, -tail);
+      shape.lineTo(width * 0.5, length * 0.72);
+      shape.lineTo(0, length);
+      shape.lineTo(-width * 0.5, length * 0.72);
+      shape.closePath();
 
-    // Central recessed silicon/emerald core die on the Base Carbon Plate
-    let chronometerRingMesh: THREE.Mesh | null = null;
+      const bladeGeo = new THREE.ExtrudeGeometry(shape, { depth: 0.022, bevelEnabled: false });
+      bladeGeo.translate(0, 0, -0.011);
+      disposableGeos.push(bladeGeo);
 
-    layerSpecs.forEach((spec, idx) => {
-      const layerGroup = new THREE.Group();
+      const blade = new THREE.Mesh(bladeGeo, bodyMat);
+      handGroup.add(blade);
 
-      if (spec.isCarbonBase) {
-        // Solid Clearcoated 3K Carbon-Fiber Chassis Base + Anodized Perimeter Trim
-        const baseMesh = new THREE.Mesh(carbonBaseGeo, carbonBaseMat);
-        layerGroup.add(baseMesh);
-
-        const baseTrim = new THREE.Mesh(frameGeo, anodizedGraphiteMat);
-        baseTrim.position.y = 0.024;
-        layerGroup.add(baseTrim);
-
-        // Precision machined titanium chronometer bezel ring & glowing optical die core
-        const ringGeo = new THREE.TorusGeometry(0.46, 0.018, 12, isMobileGpu ? 48 : 96);
-        ringGeo.rotateX(Math.PI / 2);
-        chronometerRingMesh = new THREE.Mesh(ringGeo, satinTitaniumMat);
-        chronometerRingMesh.position.y = 0.055;
-        layerGroup.add(chronometerRingMesh);
-
-        const dieCore = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.19, 0.22, 0.032, 6),
-          anodizedGraphiteMat
-        );
-        dieCore.position.y = 0.054;
-        layerGroup.add(dieCore);
-
-        const dieJewel = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.11, 0.11, 0.038, 6),
-          hdrMintMat
-        );
-        dieJewel.position.y = 0.056;
-        layerGroup.add(dieJewel);
-      } else {
-        // Anodized Dark-Graphite Beveled Perimeter Frame + Recessed Smoked-Obsidian Optical Glass Slab
-        const frameMesh = new THREE.Mesh(frameGeo, anodizedGraphiteMat);
-        layerGroup.add(frameMesh);
-
-        const glassMesh = new THREE.Mesh(glassSlabGeo, smokedGlassMat);
-        glassMesh.renderOrder = 2 + idx * 2;
-        layerGroup.add(glassMesh);
+      if (hasLumeStrip) {
+        const lumeGeo = new THREE.BoxGeometry(width * 0.34, length * 0.56, 0.026);
+        disposableGeos.push(lumeGeo);
+        const lume = new THREE.Mesh(lumeGeo, lumeMintMat);
+        lume.position.set(0, length * 0.36, 0);
+        handGroup.add(lume);
       }
 
-      // Laser-Etched High-DPI Luminous Telemetry Graphic Plane
-      const tex = createEtchedLayerTexture(spec.kind, maxAniso, isMobileGpu);
-      etchedTextures.push(tex);
+      const capGeo = new THREE.CylinderGeometry(width * 1.15, width * 1.15, 0.036, 16);
+      capGeo.rotateX(Math.PI / 2);
+      disposableGeos.push(capGeo);
+      handGroup.add(new THREE.Mesh(capGeo, bodyMat));
 
-      const etchedMat = new THREE.MeshBasicMaterial({
-        map: tex,
-        transparent: true,
-        opacity: spec.isCarbonBase ? 0.92 : 0.96,
-        blending: THREE.AdditiveBlending,
-        depthWrite: false,
-        side: THREE.DoubleSide,
-      });
-      const etchedMesh = new THREE.Mesh(etchedPlaneGeo, etchedMat);
-      etchedMesh.position.y = spec.isCarbonBase ? 0.052 : 0.022;
-      etchedMesh.renderOrder = 3 + idx * 2;
-      layerGroup.add(etchedMesh);
+      clockRoot.add(handGroup);
+      return handGroup;
+    };
 
-      // 4 Satin-Titanium Precision Corner Alignment Collars
-      cornerOffsets.forEach(([cx, cz]) => {
-        const collar = new THREE.Mesh(standoffCollarGeo, satinTitaniumMat);
-        collar.position.set(cx, 0.005, cz);
-        layerGroup.add(collar);
-      });
+    const hourHand = createWatchHand(0.96, 0.18, 0.082, 0.04, rhodiumSilverMat, true);
+    const minuteHand = createWatchHand(1.42, 0.24, 0.058, 0.075, rhodiumSilverMat, true);
+    const secondHand = createWatchHand(1.56, 0.36, 0.024, 0.105, lumeMintMat, false);
 
-      // Micro-LED Status Edge Pip on Front Bevel
-      const frontLed = new THREE.Mesh(
-        edgeAccentGeo,
-        idx % 2 === 0 ? hdrMintMat : hdrSapphireMat
-      );
-      frontLed.position.set(0, 0.004, PLATE_H / 2 + 0.008);
-      layerGroup.add(frontLed);
+    // --- F. 130 INSTANCED RAZOR-SHARP MICRO-GLASS SPLINTERS (1 Draw Call!) ---
+    const splinterCount = isMobileGpu ? 65 : 140;
+    const splinterGeo = new THREE.OctahedronGeometry(0.036, 0);
+    splinterGeo.scale(1.6, 0.55, 0.28); // sharp elongated glass flake
+    disposableGeos.push(splinterGeo);
 
-      stackAssembly.add(layerGroup);
-      layerGroups.push({ group: layerGroup, indexOffset: spec.indexOffset });
-    });
-
-    // --- VERTICAL OPTICAL GUIDE RAILS & TRAVELING DATA PULSES BETWEEN GLASS PLATES ---
-    const railGeo = new THREE.CylinderGeometry(0.009, 0.009, 1, 10);
-    const railMat = new THREE.MeshPhysicalMaterial({
-      color: 0x5c7fa6,
-      metalness: 0.7,
-      roughness: 0.18,
+    const splinterMat = new THREE.MeshPhysicalMaterial({
+      color: new THREE.Color(0xeaf8ff),
+      metalness: 0.1,
+      roughness: 0.05,
       transparent: true,
-      opacity: 0.55,
-    });
-    const guideRails: THREE.Mesh[] = [];
-    cornerOffsets.forEach(([cx, cz]) => {
-      const rail = new THREE.Mesh(railGeo, railMat);
-      rail.position.set(cx, 0, cz);
-      stackAssembly.add(rail);
-      guideRails.push(rail);
-    });
-
-    // 8 Internal vertical optical data vias carrying luminous pulses through the 4 layers
-    const viaCoords: Array<[number, number]> = [
-      [-0.82, -0.44],
-      [-0.32, 0.48],
-      [0.0, 0.0],
-      [0.44, -0.38],
-      [0.86, 0.36],
-      [-0.64, 0.22],
-      [0.62, -0.12],
-      [0.18, 0.52],
-    ];
-    const viaLineGeo = new THREE.CylinderGeometry(0.0045, 0.0045, 1, 6);
-    const viaLineMat = new THREE.MeshBasicMaterial({
-      color: 0x5df0a8,
-      transparent: true,
-      opacity: 0.22,
-      blending: THREE.AdditiveBlending,
+      opacity: 0.0,
+      clearcoat: 1.0,
+      envMapIntensity: 3.2,
       depthWrite: false,
     });
-    const pulseGeo = new THREE.SphereGeometry(0.022, 10, 10);
+    const splintersInstanced = new THREE.InstancedMesh(splinterGeo, splinterMat, splinterCount);
+    clockRoot.add(splintersInstanced);
 
-    const viaLines: THREE.Mesh[] = [];
-    const dataPulses: Array<{
-      mesh: THREE.Mesh;
-      x: number;
-      z: number;
-      speed: number;
-      phase: number;
-      dir: 1 | -1;
-    }> = [];
-
-    viaCoords.forEach(([vx, vz], i) => {
-      const vLine = new THREE.Mesh(viaLineGeo, viaLineMat);
-      vLine.position.set(vx, 0, vz);
-      stackAssembly.add(vLine);
-      viaLines.push(vLine);
-
-      const pMesh = new THREE.Mesh(pulseGeo, i % 3 === 0 ? hdrSapphireMat : hdrMintMat);
-      stackAssembly.add(pMesh);
-      dataPulses.push({
-        mesh: pMesh,
-        x: vx,
-        z: vz,
-        speed: 0.45 + (i % 4) * 0.14,
-        phase: (i / viaCoords.length) % 1,
-        dir: i % 2 === 0 ? 1 : -1,
-      });
+    const splinterSpecs = Array.from({ length: splinterCount }, () => {
+      const ang = rng() * Math.PI * 2;
+      const r0 = rng() * CLOCK_R * 0.95;
+      const bx = Math.cos(ang) * r0;
+      const by = Math.sin(ang) * r0;
+      const burstDir = new THREE.Vector2(bx - 0.34, by + 0.24).normalize();
+      const dist = 3.0 + rng() * 4.8;
+      return {
+        base: new THREE.Vector3(bx, by, 0.14),
+        scatter: new THREE.Vector3(
+          burstDir.x * dist * 1.35 + (rng() - 0.5) * 1.6,
+          burstDir.y * dist * 0.95 + (rng() - 0.5) * 1.4,
+          (rng() - 0.35) * 4.4
+        ),
+        rotSpeed: new THREE.Vector3(
+          (rng() - 0.5) * 9,
+          (rng() - 0.5) * 9,
+          (rng() - 0.5) * 9
+        ),
+        scale: 0.45 + rng() * 1.25,
+        phase: rng() * Math.PI * 2,
+      };
     });
 
     // =========================================================================
-    // 4. SCROLL, EXPLODED-VIEW PARALLAX & LIVING MOTION LOOP
+    // 4. TIME-REVERSAL SHATTER & REASSEMBLY SCROLL LOOP
     // =========================================================================
     const prefersReduced =
       window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ||
       document.documentElement.getAttribute('data-reduced-motion') === 'true';
 
     let curP = 0;
-    let prevP = 0;
-    let scrollVelocity = 0;
-    let curX = OVERVIEW_STOPS_X[0].v;
-    let curY = OVERVIEW_STOPS_Y[0].v;
-    let curS = OVERVIEW_STOPS_S[0].v;
     let clockTime = 0;
-    let driftPhase = 0;
 
-    const ENTRY_DUR = 1.8;
-    const ENTRY_START_Y = -4.8;
+    const ENTRY_DUR = 1.65;
+    const ENTRY_START_Y = -4.2;
     let entryElapsed = prefersReduced ? ENTRY_DUR : 0;
 
-    worldGroup.position.set(curX, curY + (prefersReduced ? 0 : ENTRY_START_Y), 0);
-    worldGroup.scale.setScalar(curS);
+    const dummyObj = new THREE.Object3D();
+    const tmpQuat = new THREE.Quaternion();
 
     let lastTime = performance.now();
     let rafId = 0;
@@ -1188,15 +1080,15 @@ export const NeuralCoreCanvas: React.FC = () => {
     };
     window.addEventListener('resize', onResize);
 
-    const animate = (now: number) => {
+    const animate = (nowMs: number) => {
       rafId = window.requestAnimationFrame(animate);
       if (document.hidden) {
-        lastTime = now;
+        lastTime = nowMs;
         return;
       }
 
-      const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
-      lastTime = now;
+      const dt = Math.min(0.05, Math.max(0.001, (nowMs - lastTime) / 1000));
+      lastTime = nowMs;
 
       const reduced =
         document.documentElement.getAttribute('data-reduced-motion') === 'true' || prefersReduced;
@@ -1205,33 +1097,21 @@ export const NeuralCoreCanvas: React.FC = () => {
       scene.background = isLight ? new THREE.Color(0xf2f6fc) : new THREE.Color(0x03050c);
       starField.visible = !isLight;
       haloPlane.visible = !isLight;
-      smokedGlassMat.color.setHex(isLight ? 0x16243d : 0x070d1c);
-      smokedGlassMat.opacity = isLight ? 0.82 : 0.72;
 
-      // Normalized page scroll progress p in [0, 1]
+      // Smoothly damped scroll progress curP in [0, 1]
+      // Rewinds deterministically back to 0.0000 when user scrolls back to top!
       const docEl = document.documentElement;
       const maxScroll = Math.max(1, docEl.scrollHeight - window.innerHeight);
-      const pTarget = clamp(window.scrollY / maxScroll, 0, 1);
-      curP += (pTarget - curP) * (reduced ? 1 : Math.min(1, dt * 4.8));
+      const rawScrollP = window.scrollY <= 1 ? 0 : clamp(window.scrollY / maxScroll, 0, 1);
 
-      const instantVel = Math.abs(curP - prevP) / Math.max(0.001, dt);
-      prevP = curP;
-      scrollVelocity += (clamp(instantVel, 0, 2.5) - scrollVelocity) * Math.min(1, dt * 5.0);
+      curP += (rawScrollP - curP) * (reduced ? 1 : Math.min(1, dt * 6.0));
+      if (rawScrollP === 0 && curP < 0.0006) {
+        curP = 0; // Snap dead-flush at top so all 72 glass shards lock 100% seamlessly!
+      }
 
-      const isOverview = isOverviewRef.current;
-      const stopsX = isOverview ? OVERVIEW_STOPS_X : WORKSPACE_STOPS_X;
-      const stopsY = isOverview ? OVERVIEW_STOPS_Y : WORKSPACE_STOPS_Y;
-      const stopsS = isOverview ? OVERVIEW_STOPS_S : WORKSPACE_STOPS_S;
-
-      const sideScale = clamp(window.innerWidth / 1280, 0.48, 1.04);
-      const targetX = sample(stopsX, curP) * sideScale;
-      const targetY = sample(stopsY, curP);
-      const targetS = sample(stopsS, curP);
-
-      const dampK = reduced ? 1 : Math.min(1, dt * 3.5);
-      curX += (targetX - curX) * dampK;
-      curY += (targetY - curY) * dampK;
-      curS += (targetS - curS) * dampK;
+      if (!reduced) {
+        clockTime += dt;
+      }
 
       let entryY = 0;
       if (entryElapsed < ENTRY_DUR) {
@@ -1241,64 +1121,144 @@ export const NeuralCoreCanvas: React.FC = () => {
         entryY = ENTRY_START_Y * (1 - eased);
       }
 
-      if (!reduced) {
-        clockTime += dt;
-        driftPhase += dt * (0.14 + scrollVelocity * 0.22);
+      const isOverview = isOverviewRef.current;
+      const sideScale = clamp(window.innerWidth / 1280, 0.5, 1.0);
+
+      // Position & Scale of the Clock Center:
+      // - On Home (/): starts monumental in lower-hero (x=0, y=-1.82), rises into full-viewport center as shards scatter around the screen!
+      // - On Inner Tabs: poised cleanly on the side margin at top (x=2.75), expanding across the screen as you scroll down!
+      const baseX = isOverview ? Math.sin(curP * Math.PI * 1.4) * 0.45 : (1 - smoothstep(0, 0.35, curP)) * 2.75 * sideScale;
+      const baseY = isOverview ? -1.82 + smoothstep(0, 0.38, curP) * 1.92 : 0.15;
+      const baseScale = isOverview
+        ? 1.24 - smoothstep(0, 0.4, curP) * 0.16
+        : 0.88 + smoothstep(0, 0.4, curP) * 0.14;
+
+      const idleFloatY = reduced ? 0 : Math.sin(clockTime * 1.05) * 0.04 * (1 - curP * 0.5);
+      worldGroup.position.set(baseX, baseY + entryY + idleFloatY, 0);
+      worldGroup.scale.setScalar(baseScale);
+
+      // Subtle studio perspective tilt on the whole clock & shard field
+      const idleTiltY = reduced ? 0 : Math.sin(clockTime * 0.55) * 0.08;
+      const idleTiltX = reduced ? 0 : Math.cos(clockTime * 0.45) * 0.04;
+      clockRoot.rotation.x = -0.18 + Math.sin(curP * Math.PI) * 0.16 + idleTiltX;
+      clockRoot.rotation.y = 0.22 - curP * 0.58 + idleTiltY;
+
+      // --- SHATTER PARAMETER & FRACTURE EDGE FLASH ---
+      // Ignites immediately on scroll, opening cracks first (0..0.08) then scattering wide across viewport (0.08..1.0)
+      const shatter = curP;
+
+      // At shatter === 0: fracture walls are 100% invisible so crystal is one seamless unbroken pane!
+      // At shatter 0.01..0.12: brief emerald-ice fracture ignition flash, then crisp frosted white glass edge!
+      const edgeVis = smoothstep(0.001, 0.022, shatter);
+      const impactFlash = smoothstep(0.001, 0.03, shatter) * (1 - smoothstep(0.03, 0.22, shatter));
+      fractureEdgeMat.opacity = edgeVis * 0.92;
+      fractureEdgeMat.emissiveIntensity = impactFlash * 2.8 + edgeVis * 0.18;
+      splinterMat.opacity = smoothstep(0.01, 0.06, shatter) * 0.88;
+      haloMat.uniforms.uOpacity.value = 0.38 * (1 - smoothstep(0.05, 0.55, shatter) * 0.55);
+      impactLight.intensity = 2.0 + impactFlash * 7.5;
+
+      // --- ANIMATE EVERY GLASS SHARD & BEZEL SEGMENT (Exact Time-Reversible Trajectory!) ---
+      for (let i = 0; i < allShards.length; i++) {
+        const sh = allShards[i];
+        const localS = clamp((shatter - sh.delay) / Math.max(0.001, 1 - sh.delay), 0, 1);
+
+        if (localS <= 0.0001) {
+          sh.mesh.position.copy(sh.basePos);
+          sh.mesh.quaternion.identity();
+        } else {
+          // Explosive initial crack-burst ease-out + wide graceful zero-gravity drift
+          const burstEase = 1 - Math.pow(1 - localS, 2.35);
+          const curlEase = localS * localS;
+
+          // Gentle zero-gravity suspension bobbing scaled by localS (vanishes cleanly to 0 as you rewind to top!)
+          const hoverWeight = smoothstep(0.0, 0.18, localS);
+          const bobX = reduced ? 0 : Math.sin(clockTime * 0.9 + sh.floatPhase) * sh.floatAmp * hoverWeight;
+          const bobY = reduced ? 0 : Math.cos(clockTime * 0.75 + sh.floatPhase) * sh.floatAmp * hoverWeight;
+
+          sh.mesh.position.set(
+            sh.basePos.x + sh.scatterVec.x * burstEase + sh.curlVec.x * curlEase + bobX,
+            sh.basePos.y + sh.scatterVec.y * burstEase + sh.curlVec.y * curlEase + bobY,
+            sh.basePos.z + sh.scatterVec.z * burstEase + sh.curlVec.z * curlEase
+          );
+
+          // Slow-motion tumbling rotation that catches studio softbox light flashes across flat crystal faces!
+          const tumbleAngle =
+            burstEase * sh.rotSpeed +
+            (reduced ? 0 : Math.sin(clockTime * 0.65 + sh.floatPhase) * 0.12 * hoverWeight);
+          tmpQuat.setFromAxisAngle(sh.rotAxis, tumbleAngle);
+          sh.mesh.quaternion.copy(tmpQuat);
+        }
       }
 
-      const floatY = reduced ? 0 : Math.sin(clockTime * 1.05) * 0.055;
-      worldGroup.position.set(curX, curY + entryY + floatY, 0);
-      worldGroup.scale.setScalar(curS);
+      // --- ANIMATE LIVE WALL-CLOCK HANDS (Tick real time when intact; detach & float on shatter!) ---
+      const wallNow = new Date();
+      const secs = wallNow.getSeconds() + wallNow.getMilliseconds() / 1000;
+      const mins = wallNow.getMinutes() + secs / 60;
+      const hrs = (wallNow.getHours() % 12) + mins / 60;
 
-      // Studio Keynote 3/4 Isometric Angle + Smooth Multi-Axis Scroll Rotation
-      // Sweeps studio softbox reflections across the beveled smoked-glass surfaces!
-      const idleSwayY = reduced ? 0 : Math.sin(driftPhase * 1.1) * 0.14;
-      const idleSwayX = reduced ? 0 : Math.cos(driftPhase * 0.85) * 0.045;
+      // Clockwise angles around -Z
+      const secAngle = -(secs / 60) * Math.PI * 2;
+      const minAngle = -(mins / 60) * Math.PI * 2;
+      const hrAngle = -(hrs / 12) * Math.PI * 2;
 
-      stackAssembly.rotation.x = 0.56 - Math.sin(curP * Math.PI) * 0.18 + idleSwayX;
-      stackAssembly.rotation.y = -0.54 + curP * Math.PI * 1.35 + idleSwayY;
-      stackAssembly.rotation.z = 0.12 * Math.cos(curP * Math.PI * 1.2);
+      const handScatter = 1 - Math.pow(1 - smoothstep(0.03, 0.95, shatter), 2.1);
 
-      // Exploded-View Layer Separation:
-      // Tight architectural stack at top (gap ~0.24) -> smoothly fans open on scroll (up to ~0.56)
-      const explodeCurve = Math.sin(clamp(curP * 1.15, 0, 1) * Math.PI * 0.72);
-      const layerGap =
-        0.24 +
-        explodeCurve * 0.28 +
-        scrollVelocity * 0.055 +
-        (reduced ? 0 : Math.sin(clockTime * 1.25) * 0.012);
+      hourHand.position.set(-1.55 * handScatter, 0.95 * handScatter, 0.04 + 0.85 * handScatter);
+      hourHand.rotation.set(0.9 * handScatter, -1.1 * handScatter, hrAngle + 0.8 * handScatter);
 
-      for (let i = 0; i < layerGroups.length; i++) {
-        const lg = layerGroups[i];
-        const wave = reduced ? 0 : Math.sin(clockTime * 1.5 - i * 0.55) * 0.012;
-        lg.group.position.y = lg.indexOffset * layerGap + wave;
+      minuteHand.position.set(1.85 * handScatter, 0.72 * handScatter, 0.075 + 1.25 * handScatter);
+      minuteHand.rotation.set(-1.15 * handScatter, 0.95 * handScatter, minAngle - 1.2 * handScatter);
+
+      secondHand.position.set(0.65 * handScatter, -1.75 * handScatter, 0.105 + 1.65 * handScatter);
+      secondHand.rotation.set(1.35 * handScatter, 1.2 * handScatter, secAngle + 1.9 * handScatter);
+
+      // --- ANIMATE EXPOSED SKELETON GEARS ---
+      const gearS = 1 - Math.pow(1 - smoothstep(0.04, 1.0, shatter), 2.0);
+      for (const g of gearSpecs) {
+        g.mesh.position.set(
+          g.base.x + g.scatter.x * gearS,
+          g.base.y + g.scatter.y * gearS,
+          g.base.z + g.scatter.z * gearS
+        );
+        const spin =
+          g.spinRate > 1
+            ? Math.sin(clockTime * 7.5) * 0.45 // oscillating balance wheel!
+            : clockTime * g.spinRate;
+        g.mesh.rotation.set(
+          g.axis.x * gearS * 1.8,
+          g.axis.y * gearS * 1.8,
+          spin * (1 - gearS * 0.6)
+        );
       }
 
-      // Scale vertical optical guide rails & vias to span cleanly from bottom plate (-1.5*gap) to top plate (+1.5*gap)
-      const totalSpan = Math.max(0.2, layerGap * 3.0);
-      for (const rail of guideRails) {
-        rail.scale.set(1, totalSpan, 1);
+      // --- ANIMATE 140 MICRO-GLASS SPLINTERS ---
+      if (shatter <= 0.002) {
+        splintersInstanced.visible = false;
+      } else {
+        splintersInstanced.visible = true;
+        const spEase = 1 - Math.pow(1 - shatter, 2.2);
+        for (let i = 0; i < splinterCount; i++) {
+          const sp = splinterSpecs[i];
+          const drift = reduced ? 0 : Math.sin(clockTime * 1.2 + sp.phase) * 0.06 * spEase;
+          dummyObj.position.set(
+            sp.base.x + sp.scatter.x * spEase + drift,
+            sp.base.y + sp.scatter.y * spEase + drift,
+            sp.base.z + sp.scatter.z * spEase
+          );
+          dummyObj.rotation.set(
+            sp.rotSpeed.x * spEase + clockTime * 0.15 * spEase,
+            sp.rotSpeed.y * spEase + clockTime * 0.12 * spEase,
+            sp.rotSpeed.z * spEase
+          );
+          dummyObj.scale.setScalar(sp.scale * smoothstep(0.002, 0.05, shatter));
+          dummyObj.updateMatrix();
+          splintersInstanced.setMatrixAt(i, dummyObj.matrix);
+        }
+        splintersInstanced.instanceMatrix.needsUpdate = true;
       }
-      for (const vLine of viaLines) {
-        vLine.scale.set(1, totalSpan, 1);
-      }
-
-      // Luminous neural/data packets traveling vertically between the 4 smoked-glass OS layers
-      const halfSpan = totalSpan * 0.5;
-      for (const dp of dataPulses) {
-        const rawT = (clockTime * dp.speed + dp.phase) % 1;
-        const t = dp.dir === 1 ? rawT : 1 - rawT;
-        dp.mesh.position.set(dp.x, -halfSpan + t * totalSpan, dp.z);
-      }
-
-      if (chronometerRingMesh && !reduced) {
-        chronometerRingMesh.rotation.y = clockTime * 0.35;
-      }
-
-      coreLight.intensity = 3.4 + Math.sin(clockTime * 2.2) * 0.65 + scrollVelocity * 1.5;
 
       haloPlane.quaternion.copy(camera.quaternion);
-      starField.rotation.y = curP * 0.1 + clockTime * 0.005;
+      starField.rotation.y = curP * 0.08 + clockTime * 0.004;
 
       if (composer) {
         composer.render();
@@ -1314,13 +1274,9 @@ export const NeuralCoreCanvas: React.FC = () => {
       window.removeEventListener('resize', onResize);
       composer?.dispose();
       studioEnv.dispose();
-      cfTex.albedo.dispose();
-      cfTex.normal.dispose();
-      etchedTextures.forEach((t) => t.dispose());
-      frameGeo.dispose();
-      glassSlabGeo.dispose();
-      carbonBaseGeo.dispose();
-      etchedPlaneGeo.dispose();
+      clockDialTex.dispose();
+      starGeo.dispose();
+      disposableGeos.forEach((g) => g.dispose());
       renderer.dispose();
     };
   }, []);
