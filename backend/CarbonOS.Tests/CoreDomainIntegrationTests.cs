@@ -263,6 +263,106 @@ public class CoreDomainIntegrationTests : IDisposable
         Assert.Equal("react", r2);
     }
 
+    [Fact]
+    public async Task TimedModes_NeverCountPastTargetDurationAfterReachingZero()
+    {
+        var topic = await _db.Topics.FirstAsync(t => t.Slug == "docker-containers");
+        var t0 = new DateTime(2026, 12, 15, 9, 0, 0, DateTimeKind.Utc);
+
+        await _timer.StartAsync(new StartTimerRequest
+        {
+            Mode = TimerMode.Pomodoro,
+            PomodoroWorkMinutes = 25,
+            ShortBreakMinutes = 5,
+            LongBreakMinutes = 15,
+            CyclesBeforeLongBreak = 4,
+            SessionType = StudySessionType.Learning,
+            TopicIds = new List<int> { topic.Id }
+        }, t0);
+
+        // Even if 120 minutes pass before user interacts, Pomodoro 25m focus must cap at 25m (1500s) and 0 remaining
+        var liveOvertime = await _timer.GetLiveStateAsync(t0.AddMinutes(120));
+        Assert.Equal(25 * 60, liveOvertime.ElapsedStudySeconds);
+        Assert.Equal(0, liveOvertime.RemainingSeconds);
+
+        var saved = await _timer.StopAndSaveAsync(new StopTimerRequest { FocusRating = 5 }, t0.AddMinutes(120));
+        Assert.Equal(25, saved.DurationMinutes);
+    }
+
+    [Fact]
+    public async Task DbContext_NormalizesUnspecifiedAndLocalDateTimesToUtcForPostgreSqlSafety()
+    {
+        var unspecifiedDeadline = new DateTime(2026, 12, 31, 18, 30, 0, DateTimeKind.Unspecified);
+        var goal = new CarbonOS.Api.Models.Entities.LearningGoal
+        {
+            Title = "Finish EF Core Mastery",
+            Description = "PostgreSQL timestamptz safety check",
+            PeriodOrCategory = GoalCategory.TopicCompletion,
+            TargetValue = 10,
+            Unit = "topics",
+            DeadlineUtc = unspecifiedDeadline
+        };
+
+        _db.LearningGoals.Add(goal);
+        await _db.SaveChangesAsync();
+
+        Assert.NotNull(goal.DeadlineUtc);
+        Assert.Equal(DateTimeKind.Utc, goal.DeadlineUtc!.Value.Kind);
+    }
+
+    [Fact]
+    public async Task MultiUser_ChildJoinTablesAndBlankOnboarding_StayStrictlyIsolatedAcrossResetAndExport()
+    {
+        // User 1 already has demo projects, Kanban tasks, journal versions, and session topics
+        var user1TasksBefore = await _db.ProjectTasks.IgnoreQueryFilters().CountAsync();
+        var user1VersionsBefore = await _db.JournalVersions.IgnoreQueryFilters().CountAsync();
+        Assert.True(user1TasksBefore > 0);
+        Assert.True(user1VersionsBefore > 0);
+
+        // Register User 2 with "blank" template
+        var user2 = new CarbonOS.Api.Models.Entities.AppUser
+        {
+            Email = "user2@carbon.os",
+            DisplayName = "Blank Learner",
+            PasswordHash = PasswordHasherUtil.HashPassword("secret123"),
+            ActiveTemplate = "blank"
+        };
+        _db.Users.Add(user2);
+        await _db.SaveChangesAsync();
+
+        var options = new DbContextOptionsBuilder<CarbonDbContext>()
+            .UseSqlite(_connection)
+            .Options;
+        var user2Current = new StubCurrentUser(user2.Id);
+        using var dbUser2 = new CarbonDbContext(options, user2Current);
+
+        var onboarding2 = new TemplateOnboardingService(dbUser2);
+        await onboarding2.SeedTemplateForUserAsync(user2.Id, "blank");
+
+        // Blank user MUST receive 1 default sector AND 1 default technology so Topic creation works immediately
+        Assert.Equal(1, await dbUser2.Sectors.CountAsync());
+        Assert.Equal(1, await dbUser2.Technologies.CountAsync());
+
+        // User 2 exports backup -> must NOT contain User 1's Kanban tasks or journal versions
+        var dataSvc2 = new DataManagementService(dbUser2, user2Current, onboarding2);
+        var export2 = await dataSvc2.ExportBackupAsync();
+        Assert.Empty(export2.ProjectTasks);
+        Assert.Empty(export2.JournalVersions);
+
+        // User 2 performs Factory Reset -> must NOT delete User 1's Kanban tasks or journal versions, and must re-seed User 2
+        await dataSvc2.ResetToStarterSeedAsync();
+        Assert.Equal(user1TasksBefore, await _db.ProjectTasks.IgnoreQueryFilters().CountAsync());
+        Assert.Equal(user1VersionsBefore, await _db.JournalVersions.IgnoreQueryFilters().CountAsync());
+        Assert.Equal(1, await dbUser2.Technologies.CountAsync());
+    }
+
+    private sealed class StubCurrentUser : ICurrentUserService
+    {
+        public StubCurrentUser(int userId) => UserId = userId;
+        public int UserId { get; }
+        public bool IsAuthenticated => true;
+    }
+
     public void Dispose()
     {
         _db.Dispose();

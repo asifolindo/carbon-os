@@ -59,7 +59,15 @@ public class CarbonDbContext : DbContext
     {
         base.OnModelCreating(modelBuilder);
 
-        // Store enums as readable strings for maintainability, clarity, and backup portability
+        // Store enums as readable strings and enforce UTC DateTimeKind across all providers (PostgreSQL timestamptz safety)
+        var utcConverter = new Microsoft.EntityFrameworkCore.Storage.ValueConversion.ValueConverter<DateTime, DateTime>(
+            v => v.Kind == DateTimeKind.Utc ? v : (v.Kind == DateTimeKind.Local ? v.ToUniversalTime() : DateTime.SpecifyKind(v, DateTimeKind.Utc)),
+            v => DateTime.SpecifyKind(v, DateTimeKind.Utc));
+
+        var nullableUtcConverter = new Microsoft.EntityFrameworkCore.Storage.ValueConversion.ValueConverter<DateTime?, DateTime?>(
+            v => !v.HasValue ? null : (v.Value.Kind == DateTimeKind.Utc ? v.Value : (v.Value.Kind == DateTimeKind.Local ? v.Value.ToUniversalTime() : DateTime.SpecifyKind(v.Value, DateTimeKind.Utc))),
+            v => v.HasValue ? DateTime.SpecifyKind(v.Value, DateTimeKind.Utc) : null);
+
         foreach (var entityType in modelBuilder.Model.GetEntityTypes())
         {
             foreach (var property in entityType.GetProperties())
@@ -72,6 +80,14 @@ public class CarbonDbContext : DbContext
                         Activator.CreateInstance(converterType)!;
                     property.SetValueConverter(converter);
                     property.SetMaxLength(50);
+                }
+                else if (property.ClrType == typeof(DateTime))
+                {
+                    property.SetValueConverter(utcConverter);
+                }
+                else if (property.ClrType == typeof(DateTime?))
+                {
+                    property.SetValueConverter(nullableUtcConverter);
                 }
             }
         }
@@ -339,23 +355,30 @@ public class CarbonDbContext : DbContext
                 .OnDelete(DeleteBehavior.SetNull);
         });
 
-        // Tenant isolation query filters for remaining multi-user entities
+        // Tenant isolation query filters for remaining multi-user entities & child join tables
         modelBuilder.Entity<TopicRelationship>().HasQueryFilter(x => x.UserId == CurrentUserId);
         modelBuilder.Entity<LearningPath>().HasQueryFilter(x => x.UserId == CurrentUserId);
+        modelBuilder.Entity<LearningPathTopic>().HasQueryFilter(x => x.LearningPath != null && x.LearningPath.UserId == CurrentUserId);
         modelBuilder.Entity<ActiveTimerState>(e =>
         {
             e.HasIndex(x => x.UserId).IsUnique();
             e.HasQueryFilter(x => x.UserId == CurrentUserId);
         });
         modelBuilder.Entity<StudySession>().HasQueryFilter(x => x.UserId == CurrentUserId);
+        modelBuilder.Entity<SessionTopic>().HasQueryFilter(x => x.StudySession != null && x.StudySession.UserId == CurrentUserId);
         modelBuilder.Entity<JournalEntry>().HasQueryFilter(x => x.UserId == CurrentUserId);
+        modelBuilder.Entity<JournalVersion>().HasQueryFilter(x => x.JournalEntry != null && x.JournalEntry.UserId == CurrentUserId);
         modelBuilder.Entity<PracticePrompt>().HasQueryFilter(x => x.UserId == CurrentUserId);
         modelBuilder.Entity<PracticeRecord>().HasQueryFilter(x => x.UserId == CurrentUserId);
         modelBuilder.Entity<RevisionSchedule>().HasQueryFilter(x => x.UserId == CurrentUserId);
         modelBuilder.Entity<RevisionRecord>().HasQueryFilter(x => x.UserId == CurrentUserId);
         modelBuilder.Entity<Project>().HasQueryFilter(x => x.UserId == CurrentUserId);
+        modelBuilder.Entity<ProjectTask>().HasQueryFilter(x => x.Project != null && x.Project.UserId == CurrentUserId);
+        modelBuilder.Entity<ProjectTopic>().HasQueryFilter(x => x.Project != null && x.Project.UserId == CurrentUserId);
         modelBuilder.Entity<Resource>().HasQueryFilter(x => x.UserId == CurrentUserId);
+        modelBuilder.Entity<ResourceTopic>().HasQueryFilter(x => x.Resource != null && x.Resource.UserId == CurrentUserId);
         modelBuilder.Entity<CodeSnippet>().HasQueryFilter(x => x.UserId == CurrentUserId);
+        modelBuilder.Entity<SnippetTopic>().HasQueryFilter(x => x.CodeSnippet != null && x.CodeSnippet.UserId == CurrentUserId);
         modelBuilder.Entity<DoubtRecord>().HasQueryFilter(x => x.UserId == CurrentUserId);
         modelBuilder.Entity<LearningGoal>().HasQueryFilter(x => x.UserId == CurrentUserId);
         modelBuilder.Entity<Milestone>().HasQueryFilter(x => x.UserId == CurrentUserId);
@@ -369,12 +392,14 @@ public class CarbonDbContext : DbContext
     public override int SaveChanges()
     {
         StampTenantUserIds();
+        NormalizeUtcDateTimes();
         return base.SaveChanges();
     }
 
     public override Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
     {
         StampTenantUserIds();
+        NormalizeUtcDateTimes();
         return base.SaveChangesAsync(cancellationToken);
     }
 
@@ -385,6 +410,32 @@ public class CarbonDbContext : DbContext
             if (entry.State == EntityState.Added && entry.Entity.UserId <= 0)
             {
                 entry.Entity.UserId = CurrentUserId;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Ensures every DateTime / DateTime? written to EF Core has DateTimeKind.Utc
+    /// so PostgreSQL (Npgsql 'timestamp with time zone') never throws on Unspecified/Local kinds.
+    /// </summary>
+    private void NormalizeUtcDateTimes()
+    {
+        foreach (var entry in ChangeTracker.Entries())
+        {
+            if (entry.State != EntityState.Added && entry.State != EntityState.Modified)
+            {
+                continue;
+            }
+
+            foreach (var prop in entry.Properties)
+            {
+                if (prop.CurrentValue is DateTime dt && dt.Kind != DateTimeKind.Utc)
+                {
+                    var normalized = dt.Kind == DateTimeKind.Local
+                        ? dt.ToUniversalTime()
+                        : DateTime.SpecifyKind(dt, DateTimeKind.Utc);
+                    prop.Metadata.PropertyInfo?.SetValue(entry.Entity, normalized);
+                }
             }
         }
     }

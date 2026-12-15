@@ -35,6 +35,19 @@ public class TemplateOnboardingService
             };
             _db.Sectors.Add(general);
             await _db.SaveChangesAsync();
+
+            var generalTech = new Technology
+            {
+                UserId = userId,
+                SectorId = general.Id,
+                Name = "General",
+                Slug = "general",
+                Category = "Core",
+                ColorHex = "#5df0a8",
+                DisplayOrder = 1
+            };
+            _db.Technologies.Add(generalTech);
+            await _db.SaveChangesAsync();
             return;
         }
 

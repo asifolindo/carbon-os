@@ -8,10 +8,17 @@ namespace CarbonOS.Api.Services;
 public class DataManagementService
 {
     private readonly CarbonDbContext _db;
+    private readonly ICurrentUserService? _currentUser;
+    private readonly TemplateOnboardingService _onboarding;
 
-    public DataManagementService(CarbonDbContext db)
+    public DataManagementService(
+        CarbonDbContext db,
+        ICurrentUserService? currentUser = null,
+        TemplateOnboardingService? onboarding = null)
     {
         _db = db;
+        _currentUser = currentUser;
+        _onboarding = onboarding ?? new TemplateOnboardingService(db);
     }
 
     public async Task<bool> HasDemoDataAsync()
@@ -123,7 +130,20 @@ public class DataManagementService
     public async Task ResetToStarterSeedAsync()
     {
         await WipeAllDomainTablesAsync();
-        await DatabaseSeeder.SeedAsync(_db);
+
+        var userId = _currentUser?.UserId ?? 1;
+        var user = await _db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == userId);
+        if (userId == 1 && (user == null || user.Email == "local@carbon.os"))
+        {
+            await DatabaseSeeder.SeedAsync(_db);
+        }
+        else
+        {
+            var template = string.IsNullOrWhiteSpace(user?.ActiveTemplate)
+                ? "dotnet-fullstack"
+                : user!.ActiveTemplate;
+            await _onboarding.SeedTemplateForUserAsync(userId, template);
+        }
     }
 
     public async Task ImportBackupAsync(CarbonBackupBundle bundle)
@@ -142,16 +162,18 @@ public class DataManagementService
             await _db.SaveChangesAsync();
 
             bundle.Settings.Id = 0;
+            bundle.Settings.UserId = 0;
             _db.UserSettings.Add(bundle.Settings);
             await _db.SaveChangesAsync();
         }
 
-        // Map old IDs to newly inserted IDs so relational integrity works seamlessly across SQL Server IDENTITY columns
+        // Map old IDs to newly inserted IDs so relational integrity works seamlessly across SQL Server / PostgreSQL IDENTITY columns
         var sectorIdMap = new Dictionary<int, int>();
         foreach (var s in bundle.Sectors)
         {
             var oldId = s.Id;
             s.Id = 0;
+            s.UserId = 0;
             s.Technologies = new List<Technology>();
             s.Topics = new List<Topic>();
             _db.Sectors.Add(s);
@@ -164,6 +186,7 @@ public class DataManagementService
         {
             var oldId = t.Id;
             t.Id = 0;
+            t.UserId = 0;
             t.SectorId = sectorIdMap[t.SectorId];
             t.Sector = null;
             t.SubjectModules = new List<SubjectModule>();
@@ -179,6 +202,7 @@ public class DataManagementService
         {
             var oldId = m.Id;
             m.Id = 0;
+            m.UserId = 0;
             m.TechnologyId = techIdMap[m.TechnologyId];
             m.Technology = null;
             m.Topics = new List<Topic>();
@@ -194,6 +218,7 @@ public class DataManagementService
             var oldId = top.Id;
             var oldParent = top.ParentTopicId;
             top.Id = 0;
+            top.UserId = 0;
             top.ParentTopicId = null;
             top.SectorId = sectorIdMap[top.SectorId];
             top.TechnologyId = techIdMap[top.TechnologyId];
@@ -223,6 +248,7 @@ public class DataManagementService
             if (topicIdMap.TryGetValue(rel.SourceTopicId, out var src) && topicIdMap.TryGetValue(rel.TargetTopicId, out var dst))
             {
                 rel.Id = 0;
+                rel.UserId = 0;
                 rel.SourceTopicId = src;
                 rel.TargetTopicId = dst;
                 rel.SourceTopic = null;
@@ -237,6 +263,7 @@ public class DataManagementService
         {
             var oldId = lp.Id;
             lp.Id = 0;
+            lp.UserId = 0;
             lp.PathTopics = new List<LearningPathTopic>();
             _db.LearningPaths.Add(lp);
             await _db.SaveChangesAsync();
@@ -262,6 +289,7 @@ public class DataManagementService
         {
             var oldId = p.Id;
             p.Id = 0;
+            p.UserId = 0;
             p.Tasks = new List<ProjectTask>();
             p.ProjectTopics = new List<ProjectTopic>();
             p.StudySessions = new List<StudySession>();
@@ -302,6 +330,7 @@ public class DataManagementService
         {
             var oldId = s.Id;
             s.Id = 0;
+            s.UserId = 0;
             s.TechnologyId = s.TechnologyId.HasValue && techIdMap.TryGetValue(s.TechnologyId.Value, out var techId) ? techId : null;
             s.ProjectId = s.ProjectId.HasValue && projIdMap.TryGetValue(s.ProjectId.Value, out var projId) ? projId : null;
             s.Technology = null;
@@ -332,6 +361,7 @@ public class DataManagementService
             {
                 var oldId = j.Id;
                 j.Id = 0;
+                j.UserId = 0;
                 j.TopicId = tid;
                 j.Topic = null;
                 j.Versions = new List<JournalVersion>();
@@ -359,6 +389,7 @@ public class DataManagementService
             {
                 var oldId = pp.Id;
                 pp.Id = 0;
+                pp.UserId = 0;
                 pp.TopicId = tid;
                 pp.Topic = null;
                 _db.PracticePrompts.Add(pp);
@@ -372,6 +403,7 @@ public class DataManagementService
             if (topicIdMap.TryGetValue(pr.TopicId, out var tid))
             {
                 pr.Id = 0;
+                pr.UserId = 0;
                 pr.TopicId = tid;
                 pr.PracticePromptId = pr.PracticePromptId.HasValue && promptIdMap.TryGetValue(pr.PracticePromptId.Value, out var ppid) ? ppid : null;
                 pr.Topic = null;
@@ -385,6 +417,7 @@ public class DataManagementService
             if (topicIdMap.TryGetValue(rs.TopicId, out var tid))
             {
                 rs.Id = 0;
+                rs.UserId = 0;
                 rs.TopicId = tid;
                 rs.Topic = null;
                 _db.RevisionSchedules.Add(rs);
@@ -396,6 +429,7 @@ public class DataManagementService
             if (topicIdMap.TryGetValue(rr.TopicId, out var tid))
             {
                 rr.Id = 0;
+                rr.UserId = 0;
                 rr.TopicId = tid;
                 rr.Topic = null;
                 _db.RevisionRecords.Add(rr);
@@ -407,6 +441,7 @@ public class DataManagementService
         {
             var oldId = r.Id;
             r.Id = 0;
+            r.UserId = 0;
             r.ResourceTopics = new List<ResourceTopic>();
             _db.Resources.Add(r);
             await _db.SaveChangesAsync();
@@ -426,6 +461,7 @@ public class DataManagementService
         {
             var oldId = cs.Id;
             cs.Id = 0;
+            cs.UserId = 0;
             cs.SnippetTopics = new List<SnippetTopic>();
             _db.CodeSnippets.Add(cs);
             await _db.SaveChangesAsync();
@@ -443,6 +479,7 @@ public class DataManagementService
         foreach (var d in bundle.DoubtRecords)
         {
             d.Id = 0;
+            d.UserId = 0;
             d.TopicId = d.TopicId.HasValue && topicIdMap.TryGetValue(d.TopicId.Value, out var tid) ? tid : null;
             d.Topic = null;
             _db.DoubtRecords.Add(d);
@@ -451,18 +488,21 @@ public class DataManagementService
         foreach (var g in bundle.LearningGoals)
         {
             g.Id = 0;
+            g.UserId = 0;
             _db.LearningGoals.Add(g);
         }
 
         foreach (var m in bundle.Milestones)
         {
             m.Id = 0;
+            m.UserId = 0;
             _db.Milestones.Add(m);
         }
 
         foreach (var cl in bundle.LearningChangelogs)
         {
             cl.Id = 0;
+            cl.UserId = 0;
             cl.TopicId = cl.TopicId.HasValue && topicIdMap.TryGetValue(cl.TopicId.Value, out var tid) ? tid : null;
             cl.ProjectId = cl.ProjectId.HasValue && projIdMap.TryGetValue(cl.ProjectId.Value, out var pid) ? pid : null;
             cl.Topic = null;

@@ -66,8 +66,10 @@ const FULL_MONTH_NAMES = [
   'December',
 ];
 
-function todayIsoUtc(): string {
-  return new Date().toISOString().slice(0, 10);
+function todayLocalIso(): string {
+  const now = new Date();
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
 }
 
 function shiftIsoDate(isoDate: string, deltaDays: number): string {
@@ -80,7 +82,7 @@ export const AnalyticsGoalsPage: React.FC = () => {
   const { dataVersion, setInspectedTopicId, openTimerDrawer, refreshCoreData, notify } = useApp();
 
   const [data, setData] = useState<AnalyticsOverviewDto | null>(null);
-  const [selectedDate, setSelectedDate] = useState<string>(() => todayIsoUtc());
+  const [selectedDate, setSelectedDate] = useState<string>(() => todayLocalIso());
   const [dailyData, setDailyData] = useState<DailyAnalyticsBreakdownDto | null>(null);
   const [loadingDaily, setLoadingDaily] = useState(false);
 
@@ -88,7 +90,7 @@ export const AnalyticsGoalsPage: React.FC = () => {
   const [heatmapView, setHeatmapView] = useState<'codeforces' | 'month'>('codeforces');
   const [focusedMonth, setFocusedMonth] = useState<{ year: number; month: number }>(() => {
     const now = new Date();
-    return { year: now.getUTCFullYear(), month: now.getUTCMonth() };
+    return { year: now.getFullYear(), month: now.getMonth() };
   });
 
   const [trendRange, setTrendRange] = useState<'30d' | '12w' | '6m'>('30d');
@@ -605,7 +607,7 @@ export const AnalyticsGoalsPage: React.FC = () => {
                 Daily Topic Breakdown (Ordered Descending by Time)
               </span>
               <h2 style={{ margin: '4px 0 0', fontSize: 20, fontWeight: 800 }}>
-                {selectedDate === todayIsoUtc() ? `Today · ${selectedDate}` : selectedDate}
+                {selectedDate === todayLocalIso() ? `Today · ${selectedDate}` : selectedDate}
               </h2>
             </div>
 
@@ -634,11 +636,11 @@ export const AnalyticsGoalsPage: React.FC = () => {
               >
                 <ChevronRight size={14} />
               </button>
-              {selectedDate !== todayIsoUtc() && (
+              {selectedDate !== todayLocalIso() && (
                 <button
                   type="button"
                   className="btn btn-primary btn-sm"
-                  onClick={() => setSelectedDate(todayIsoUtc())}
+                  onClick={() => setSelectedDate(todayLocalIso())}
                 >
                   Today
                 </button>

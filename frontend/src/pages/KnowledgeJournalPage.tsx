@@ -52,6 +52,7 @@ export const KnowledgeJournalPage: React.FC = () => {
   const [comparingVersion, setComparingVersion] = useState<JournalVersionDto | null>(null);
 
   const autosaveTimerRef = useRef<number | null>(null);
+  const savingJournalRef = useRef(false);
 
   const loadEntries = async () => {
     try {
@@ -164,6 +165,11 @@ export const KnowledgeJournalPage: React.FC = () => {
   ]);
 
   const saveEntry = async (isAutosave: boolean) => {
+    if (savingJournalRef.current) return;
+    if (!isAutosave && autosaveTimerRef.current) {
+      window.clearTimeout(autosaveTimerRef.current);
+      autosaveTimerRef.current = null;
+    }
     if (topicId === '' || !title.trim()) {
       if (!isAutosave) notify('Topic and Title are required.', 'error');
       return;
@@ -189,6 +195,7 @@ export const KnowledgeJournalPage: React.FC = () => {
       changeSummary: changeSummary || undefined,
     };
 
+    savingJournalRef.current = true;
     try {
       setAutosaveStatus('Saving...');
       let saved: JournalEntryDto;
@@ -213,6 +220,8 @@ export const KnowledgeJournalPage: React.FC = () => {
     } catch (err: any) {
       setAutosaveStatus('Save error');
       if (!isAutosave) notify(err.message, 'error');
+    } finally {
+      savingJournalRef.current = false;
     }
   };
 

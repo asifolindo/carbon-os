@@ -65,6 +65,7 @@ export const StudyTimerPage: React.FC = () => {
   // Prompt-on-Start Modal ("What topic or activity are you studying?")
   const [startPromptOpen, setStartPromptOpen] = useState(false);
   const [promptTopicId, setPromptTopicId] = useState<number | ''>('');
+  const [timerBusy, setTimerBusy] = useState(false);
   const [promptCustomActivity, setPromptCustomActivity] = useState('');
 
   // History & Calendar state
@@ -155,6 +156,7 @@ export const StudyTimerPage: React.FC = () => {
 
   const handleConfirmStartPrompt = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (timerBusy) return;
     if (promptTopicId === '' && !promptCustomActivity.trim() && selectedTopicIds.length === 0) {
       notify('Select a topic or enter the activity you are working on.', 'error');
       return;
@@ -175,6 +177,7 @@ export const StudyTimerPage: React.FC = () => {
     if (techId) setSelectedTechId(techId);
     setDraftNotes(notesToLog);
 
+    setTimerBusy(true);
     try {
       await api.startTimer({
         mode,
@@ -198,6 +201,8 @@ export const StudyTimerPage: React.FC = () => {
       );
     } catch (err: any) {
       notify(err.message, 'error');
+    } finally {
+      setTimerBusy(false);
     }
   };
 
@@ -228,6 +233,8 @@ export const StudyTimerPage: React.FC = () => {
   };
 
   const handleStopAndSave = async () => {
+    if (timerBusy) return;
+    setTimerBusy(true);
     try {
       const saved = await api.stopTimer({
         sessionType,
@@ -244,20 +251,34 @@ export const StudyTimerPage: React.FC = () => {
       await Promise.all([refreshCoreData(), loadHistory()]);
     } catch (err: any) {
       notify(err.message, 'error');
+    } finally {
+      setTimerBusy(false);
     }
   };
 
   const handleRestart = async () => {
-    await api.restartTimer();
-    await refreshTimer();
-    notify('Timer restarted from 00:00.');
+    if (timerBusy) return;
+    setTimerBusy(true);
+    try {
+      await api.restartTimer();
+      await refreshTimer();
+      notify('Timer restarted from 00:00.');
+    } finally {
+      setTimerBusy(false);
+    }
   };
 
   const handleDiscard = async () => {
+    if (timerBusy) return;
     if (!window.confirm('Discard current active timer without saving a study session?')) return;
-    await api.discardTimer();
-    await refreshTimer();
-    notify('Discarded active timer.');
+    setTimerBusy(true);
+    try {
+      await api.discardTimer();
+      await refreshTimer();
+      notify('Discarded active timer.');
+    } finally {
+      setTimerBusy(false);
+    }
   };
 
   const toggleTopic = (id: number) => {
@@ -365,8 +386,10 @@ export const StudyTimerPage: React.FC = () => {
     const daysInMonth = new Date(year, month + 1, 0).getDate();
 
     const mapByDate = new Map<string, { minutes: number; items: StudySessionDto[] }>();
+    const pad = (n: number) => String(n).padStart(2, '0');
     sessions.forEach((s) => {
-      const key = s.startTimeUtc.slice(0, 10);
+      const localDt = new Date(s.startTimeUtc);
+      const key = `${localDt.getFullYear()}-${pad(localDt.getMonth() + 1)}-${pad(localDt.getDate())}`;
       const cur = mapByDate.get(key) || { minutes: 0, items: [] };
       cur.minutes += s.durationMinutes;
       cur.items.push(s);
@@ -560,21 +583,28 @@ export const StudyTimerPage: React.FC = () => {
                   <button
                     type="button"
                     className="btn"
+                    disabled={timerBusy}
                     onClick={async () => {
-                      await api.switchTimerPhase();
-                      await refreshTimer();
+                      if (timerBusy) return;
+                      setTimerBusy(true);
+                      try {
+                        await api.switchTimerPhase();
+                        await refreshTimer();
+                      } finally {
+                        setTimerBusy(false);
+                      }
                     }}
                   >
                     <Coffee size={16} /> {timerState!.isOnBreak ? 'Start Next Work Cycle' : 'Take Break'}
                   </button>
                 )}
-                <button type="button" className="btn" onClick={handleStopAndSave}>
-                  <Square size={15} /> Complete & Save Session
+                <button type="button" className="btn" disabled={timerBusy} onClick={handleStopAndSave}>
+                  <Square size={15} /> {timerBusy ? 'Saving...' : 'Complete & Save Session'}
                 </button>
-                <button type="button" className="btn btn-ghost" onClick={handleRestart}>
+                <button type="button" className="btn btn-ghost" disabled={timerBusy} onClick={handleRestart}>
                   <RotateCcw size={15} /> Restart
                 </button>
-                <button type="button" className="btn btn-danger btn-sm" onClick={handleDiscard}>
+                <button type="button" className="btn btn-danger btn-sm" disabled={timerBusy} onClick={handleDiscard}>
                   Discard
                 </button>
               </>

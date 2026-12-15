@@ -54,6 +54,7 @@ export const FocusTimerDrawer: React.FC = () => {
   const [selectedTopicId, setSelectedTopicId] = useState<number | ''>('');
   const [activityPromptText, setActivityPromptText] = useState('');
   const [focusRating, setFocusRating] = useState(4);
+  const [drawerBusy, setDrawerBusy] = useState(false);
 
   useEffect(() => {
     if (settings) {
@@ -97,10 +98,12 @@ export const FocusTimerDrawer: React.FC = () => {
   const chosenTopicObj = topics.find((t) => t.id === Number(selectedTopicId)) || null;
 
   const handleStart = async () => {
+    if (drawerBusy) return;
     if (selectedTopicId === '' && !activityPromptText.trim()) {
       notify('Select a topic or describe the activity you are starting.', 'error');
       return;
     }
+    setDrawerBusy(true);
     try {
       await api.startTimer({
         mode,
@@ -124,6 +127,8 @@ export const FocusTimerDrawer: React.FC = () => {
       );
     } catch (err: any) {
       notify(err.message || 'Failed to start timer', 'error');
+    } finally {
+      setDrawerBusy(false);
     }
   };
 
@@ -137,6 +142,8 @@ export const FocusTimerDrawer: React.FC = () => {
   };
 
   const handleComplete = async () => {
+    if (drawerBusy) return;
+    setDrawerBusy(true);
     try {
       await api.stopTimer({
         sessionType,
@@ -152,25 +159,35 @@ export const FocusTimerDrawer: React.FC = () => {
       await Promise.all([refreshTimer(), refreshCoreData()]);
     } catch (err: any) {
       notify(err.message, 'error');
+    } finally {
+      setDrawerBusy(false);
     }
   };
 
   const handleDiscard = async () => {
+    if (drawerBusy) return;
+    setDrawerBusy(true);
     try {
       await api.discardTimer();
       await refreshTimer();
       notify('Active timer discarded.');
     } catch (err: any) {
       notify(err.message, 'error');
+    } finally {
+      setDrawerBusy(false);
     }
   };
 
   const handleAdvancePhase = async () => {
+    if (drawerBusy) return;
+    setDrawerBusy(true);
     try {
       await api.switchTimerPhase();
       await refreshTimer();
     } catch (err: any) {
       notify(err.message, 'error');
+    } finally {
+      setDrawerBusy(false);
     }
   };
 
@@ -339,26 +356,27 @@ export const FocusTimerDrawer: React.FC = () => {
 
             <div className="flex-row flex-wrap" style={{ justifyContent: 'center', gap: 10, marginTop: 20 }}>
               {isIdle ? (
-                <button type="button" className="btn btn-primary" onClick={handleStart}>
-                  <Play size={15} /> Start & Log Focus
+                <button type="button" className="btn btn-primary" disabled={drawerBusy} onClick={handleStart}>
+                  <Play size={15} /> {drawerBusy ? 'Starting...' : 'Start & Log Focus'}
                 </button>
               ) : (
                 <>
-                  <button type="button" className="btn" onClick={handlePauseResume}>
+                  <button type="button" className="btn" disabled={drawerBusy} onClick={handlePauseResume}>
                     {isRunning ? <Pause size={15} /> : <Play size={15} />}
                     {isRunning ? 'Pause' : 'Resume'}
                   </button>
                   {timerState?.mode === 'Pomodoro' && (
-                    <button type="button" className="btn btn-sm" onClick={handleAdvancePhase}>
+                    <button type="button" className="btn btn-sm" disabled={drawerBusy} onClick={handleAdvancePhase}>
                       <Coffee size={14} /> {timerState.isOnBreak ? 'Back to Work' : 'Take Break'}
                     </button>
                   )}
-                  <button type="button" className="btn btn-primary" onClick={handleComplete}>
-                    <CheckCircle2 size={15} /> Save & Finish
+                  <button type="button" className="btn btn-primary" disabled={drawerBusy} onClick={handleComplete}>
+                    <CheckCircle2 size={15} /> {drawerBusy ? 'Saving...' : 'Save & Finish'}
                   </button>
                   <button
                     type="button"
                     className="btn btn-ghost btn-sm"
+                    disabled={drawerBusy}
                     onClick={handleDiscard}
                     title="Discard active timer"
                   >

@@ -43,6 +43,14 @@ export const TopicManagerPage: React.FC = () => {
   const [overrideReason, setOverrideReason] = useState('');
   const [estimatedMinutes, setEstimatedMinutes] = useState(90);
   const [prereqIds, setPrereqIds] = useState<number[]>([]);
+  const [savingTopic, setSavingTopic] = useState(false);
+
+  // Inline Quick Technology / Sector Creator (essential for Blank & Custom curricula)
+  const [showNewTechForm, setShowNewTechForm] = useState(false);
+  const [newTechName, setNewTechName] = useState('');
+  const [newTechSectorId, setNewTechSectorId] = useState<number | 'new'>('new');
+  const [newSectorName, setNewSectorName] = useState('');
+  const [creatingTech, setCreatingTech] = useState(false);
 
   const loadTopics = async () => {
     try {
@@ -175,9 +183,54 @@ export const TopicManagerPage: React.FC = () => {
 
   const selectedTechObj = technologies.find((t) => t.id === Number(technologyId));
 
+  const handleCreateQuickTech = async () => {
+    if (!newTechName.trim() || creatingTech) return;
+    setCreatingTech(true);
+    try {
+      let targetSectorId: number;
+      if (newTechSectorId === 'new' || sectors.length === 0) {
+        const secTitle = newSectorName.trim() || 'Core Skills';
+        const createdSec = await api.createSector({
+          name: secTitle,
+          description: `${secTitle} domain`,
+          colorHex: '#5df0a8',
+          iconName: 'Layers',
+          displayOrder: sectors.length + 1,
+        });
+        targetSectorId = createdSec.id;
+      } else {
+        targetSectorId = Number(newTechSectorId);
+      }
+
+      const createdTech = await api.createTechnology({
+        sectorId: targetSectorId,
+        name: newTechName.trim(),
+        description: `${newTechName.trim()} subject area`,
+        category: 'Core',
+        colorHex: '#5df0a8',
+        displayOrder: technologies.length + 1,
+      });
+
+      await refreshCoreData();
+      setTechnologyId(createdTech.id);
+      setNewTechName('');
+      setNewSectorName('');
+      setShowNewTechForm(false);
+      notify(`Added subject/technology "${createdTech.name}".`);
+    } catch (err: any) {
+      notify(err.message || 'Could not create technology', 'error');
+    } finally {
+      setCreatingTech(false);
+    }
+  };
+
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (technologyId === '') return;
+    if (savingTopic) return;
+    if (technologyId === '') {
+      notify('Select or add a Technology / Subject first.', 'error');
+      return;
+    }
     const tech = technologies.find((t) => t.id === Number(technologyId));
     if (!tech) return;
 
@@ -197,6 +250,7 @@ export const TopicManagerPage: React.FC = () => {
       prerequisiteTopicIds: prereqIds,
     };
 
+    setSavingTopic(true);
     try {
       if (editing) {
         await api.updateTopic(editing.id, payload);
@@ -209,6 +263,8 @@ export const TopicManagerPage: React.FC = () => {
       await Promise.all([refreshCoreData(), loadTopics()]);
     } catch (err: any) {
       notify(err.message, 'error');
+    } finally {
+      setSavingTopic(false);
     }
   };
 
@@ -546,22 +602,77 @@ export const TopicManagerPage: React.FC = () => {
               />
             </div>
             <div className="form-group">
-              <label className="form-label">Technology (Sector auto-assigned)</label>
+              <div className="flex-between">
+                <label className="form-label">Technology / Subject</label>
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm"
+                  style={{ padding: '2px 8px', fontSize: 11.5, color: 'var(--accent)' }}
+                  onClick={() => {
+                    setNewTechSectorId(sectors[0]?.id ?? 'new');
+                    setShowNewTechForm((v) => !v);
+                  }}
+                >
+                  {showNewTechForm ? 'Cancel' : '+ New Subject'}
+                </button>
+              </div>
               <select
                 className="select"
                 required
                 value={technologyId}
                 onChange={(e) => {
-                  setTechnologyId(Number(e.target.value));
+                  setTechnologyId(e.target.value ? Number(e.target.value) : '');
                   setSubjectModuleId('');
                 }}
               >
+                {technologies.length === 0 && <option value="">— Add a Subject below —</option>}
                 {technologies.map((tech) => (
                   <option key={tech.id} value={tech.id}>
                     {tech.name} — {tech.sectorName}
                   </option>
                 ))}
               </select>
+
+              {showNewTechForm && (
+                <div className="glass-card stack-sm" style={{ padding: 12, marginTop: 6 }}>
+                  <input
+                    className="input"
+                    placeholder="New Technology / Subject (e.g., Rust, System Design)"
+                    value={newTechName}
+                    onChange={(e) => setNewTechName(e.target.value)}
+                  />
+                  <select
+                    className="select"
+                    value={newTechSectorId}
+                    onChange={(e) =>
+                      setNewTechSectorId(e.target.value === 'new' ? 'new' : Number(e.target.value))
+                    }
+                  >
+                    {sectors.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        Sector: {s.name}
+                      </option>
+                    ))}
+                    <option value="new">+ Create New Sector...</option>
+                  </select>
+                  {(newTechSectorId === 'new' || sectors.length === 0) && (
+                    <input
+                      className="input"
+                      placeholder="New Sector Name (e.g., Distributed Systems)"
+                      value={newSectorName}
+                      onChange={(e) => setNewSectorName(e.target.value)}
+                    />
+                  )}
+                  <button
+                    type="button"
+                    className="btn btn-primary btn-sm"
+                    disabled={creatingTech || !newTechName.trim()}
+                    onClick={handleCreateQuickTech}
+                  >
+                    {creatingTech ? 'Adding...' : 'Save Subject'}
+                  </button>
+                </div>
+              )}
             </div>
           </div>
 
@@ -717,8 +828,8 @@ export const TopicManagerPage: React.FC = () => {
             <button type="button" className="btn" onClick={() => setModalOpen(false)}>
               Cancel
             </button>
-            <button type="submit" className="btn btn-primary">
-              {editing ? 'Save Topic Changes' : 'Create Topic'}
+            <button type="submit" className="btn btn-primary" disabled={savingTopic}>
+              {savingTopic ? 'Saving...' : editing ? 'Save Topic Changes' : 'Create Topic'}
             </button>
           </div>
         </form>

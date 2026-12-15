@@ -32,11 +32,23 @@ public class DashboardAnalyticsController : ControllerBase
         _dataManagement = dataManagement;
     }
 
+    private TimeSpan GetClientTzOffset()
+    {
+        if (Request?.Headers != null &&
+            Request.Headers.TryGetValue("X-Timezone-Offset-Minutes", out var raw) &&
+            int.TryParse(raw.FirstOrDefault(), out var mins))
+        {
+            return TimeSpan.FromMinutes(Math.Clamp(mins, -840, 840));
+        }
+        return TimeSpan.Zero;
+    }
+
     [HttpGet("dashboard")]
     public async Task<ActionResult<DashboardSummaryDto>> GetDashboard()
     {
         var now = DateTime.UtcNow;
-        var today = now.Date;
+        var tz = GetClientTzOffset();
+        var today = now.Add(tz).Date;
         var weekStart = GetStartOfWeek(today);
 
         var settings = await _db.UserSettings.AsNoTracking().FirstOrDefaultAsync() ?? new UserSettings();
@@ -51,11 +63,11 @@ public class DashboardAnalyticsController : ControllerBase
             .OrderByDescending(s => s.StartTimeUtc)
             .ToListAsync();
 
-        var todayMins = allSessions.Where(s => s.StartTimeUtc.Date == today).Sum(s => s.DurationMinutes);
-        var weekMins = allSessions.Where(s => s.StartTimeUtc.Date >= weekStart).Sum(s => s.DurationMinutes);
+        var todayMins = allSessions.Where(s => s.StartTimeUtc.Add(tz).Date == today).Sum(s => s.DurationMinutes);
+        var weekMins = allSessions.Where(s => s.StartTimeUtc.Add(tz).Date >= weekStart).Sum(s => s.DurationMinutes);
         var totalMins = allSessions.Sum(s => s.DurationMinutes);
         var avgFocus = allSessions.Count > 0 ? Math.Round(allSessions.Average(s => s.FocusRating), 1) : 0;
-        var (currentStreak, longestStreak) = CalculateStreaks(allSessions.Select(s => s.StartTimeUtc.Date));
+        var (currentStreak, longestStreak) = CalculateStreaks(allSessions.Select(s => s.StartTimeUtc.Add(tz).Date), today);
 
         var activePath = await _db.LearningPaths
             .AsNoTracking()
@@ -156,7 +168,7 @@ public class DashboardAnalyticsController : ControllerBase
             .Select(offset => today.AddDays(-13 + offset))
             .Select(d =>
             {
-                var daySessions = allSessions.Where(s => s.StartTimeUtc.Date == d).ToList();
+                var daySessions = allSessions.Where(s => s.StartTimeUtc.Add(tz).Date == d).ToList();
                 return new DailyStudyPointDto(
                     d.ToString("yyyy-MM-dd"),
                     daySessions.Sum(x => x.DurationMinutes),
@@ -209,8 +221,8 @@ public class DashboardAnalyticsController : ControllerBase
     [HttpGet("analytics")]
     public async Task<ActionResult<AnalyticsOverviewDto>> GetAnalytics()
     {
-        var now = DateTime.UtcNow;
-        var today = now.Date;
+        var tz = GetClientTzOffset();
+        var today = DateTime.UtcNow.Add(tz).Date;
 
         var topics = await _intelligence.GetTopicSummariesAsync(includeArchived: false);
         var weakTopics = await _intelligence.GetWeakTopicsAsync();
@@ -223,11 +235,11 @@ public class DashboardAnalyticsController : ControllerBase
             .ToListAsync();
 
         var totalMins = sessions.Sum(s => s.DurationMinutes);
-        var last7Mins = sessions.Where(s => s.StartTimeUtc.Date >= today.AddDays(-6)).Sum(s => s.DurationMinutes);
-        var last30Sessions = sessions.Where(s => s.StartTimeUtc.Date >= today.AddDays(-29)).ToList();
+        var last7Mins = sessions.Where(s => s.StartTimeUtc.Add(tz).Date >= today.AddDays(-6)).Sum(s => s.DurationMinutes);
+        var last30Sessions = sessions.Where(s => s.StartTimeUtc.Add(tz).Date >= today.AddDays(-29)).ToList();
         var last30Mins = last30Sessions.Sum(s => s.DurationMinutes);
-        var studyDays30 = last30Sessions.Select(s => s.StartTimeUtc.Date).Distinct().Count();
-        var (currentStreak, longestStreak) = CalculateStreaks(sessions.Select(s => s.StartTimeUtc.Date));
+        var studyDays30 = last30Sessions.Select(s => s.StartTimeUtc.Add(tz).Date).Distinct().Count();
+        var (currentStreak, longestStreak) = CalculateStreaks(sessions.Select(s => s.StartTimeUtc.Add(tz).Date), today);
 
         var practices = await _db.PracticeRecords.AsNoTracking().ToListAsync();
         var revisions = await _db.RevisionRecords.AsNoTracking().ToListAsync();
@@ -237,7 +249,7 @@ public class DashboardAnalyticsController : ControllerBase
             .Select(i => today.AddDays(-29 + i))
             .Select(d =>
             {
-                var ds = sessions.Where(s => s.StartTimeUtc.Date == d).ToList();
+                var ds = sessions.Where(s => s.StartTimeUtc.Add(tz).Date == d).ToList();
                 return new DailyStudyPointDto(
                     d.ToString("yyyy-MM-dd"),
                     ds.Sum(x => x.DurationMinutes),
@@ -252,7 +264,7 @@ public class DashboardAnalyticsController : ControllerBase
             .Select(ws =>
             {
                 var we = ws.AddDays(7);
-                var wsList = sessions.Where(s => s.StartTimeUtc.Date >= ws && s.StartTimeUtc.Date < we).ToList();
+                var wsList = sessions.Where(s => s.StartTimeUtc.Add(tz).Date >= ws && s.StartTimeUtc.Add(tz).Date < we).ToList();
                 return new DailyStudyPointDto(
                     ws.ToString("MMM dd", CultureInfo.InvariantCulture),
                     wsList.Sum(x => x.DurationMinutes),
@@ -267,7 +279,7 @@ public class DashboardAnalyticsController : ControllerBase
             .Select(ms =>
             {
                 var me = ms.AddMonths(1);
-                var msList = sessions.Where(s => s.StartTimeUtc.Date >= ms && s.StartTimeUtc.Date < me).ToList();
+                var msList = sessions.Where(s => s.StartTimeUtc.Add(tz).Date >= ms && s.StartTimeUtc.Add(tz).Date < me).ToList();
                 return new DailyStudyPointDto(
                     ms.ToString("yyyy-MM"),
                     msList.Sum(x => x.DurationMinutes),
@@ -325,7 +337,7 @@ public class DashboardAnalyticsController : ControllerBase
 
         // 53-week (full 12-month) Codeforces/GitHub-style calendar heatmap
         var sessionByDay = sessions
-            .GroupBy(s => s.StartTimeUtc.Date)
+            .GroupBy(s => s.StartTimeUtc.Add(tz).Date)
             .ToDictionary(g => g.Key, g => (Minutes: g.Sum(x => x.DurationMinutes), Count: g.Count()));
 
         var heatmapStart = GetStartOfWeek(today.AddDays(-364));
@@ -340,7 +352,7 @@ public class DashboardAnalyticsController : ControllerBase
             })
             .ToList();
 
-        var goals = await BuildGoalDtosAsync(today, sessions, topics);
+        var goals = await BuildGoalDtosAsync(today, tz, sessions, topics);
         var milestones = await BuildMilestoneDtosAsync(totalMins, topics);
 
         var totalTopics = topics.Count;
@@ -385,7 +397,8 @@ public class DashboardAnalyticsController : ControllerBase
     [HttpGet("analytics/daily")]
     public async Task<ActionResult<DailyAnalyticsBreakdownDto>> GetDailyAnalytics([FromQuery] string? date = null)
     {
-        var today = DateTime.UtcNow.Date;
+        var tz = GetClientTzOffset();
+        var today = DateTime.UtcNow.Add(tz).Date;
         var targetDate = today;
         if (!string.IsNullOrWhiteSpace(date) && DateTime.TryParseExact(date.Trim(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var parsed))
         {
@@ -404,7 +417,7 @@ public class DashboardAnalyticsController : ControllerBase
             .OrderByDescending(s => s.StartTimeUtc)
             .ToListAsync();
 
-        var daySessions = allSessions.Where(s => s.StartTimeUtc.Date == targetDate).ToList();
+        var daySessions = allSessions.Where(s => s.StartTimeUtc.Add(tz).Date == targetDate).ToList();
         var totalDayMins = daySessions.Sum(s => s.DurationMinutes);
         var avgFocus = daySessions.Count == 0 ? 0 : Math.Round(daySessions.Average(s => s.FocusRating), 1);
 
@@ -499,7 +512,7 @@ public class DashboardAnalyticsController : ControllerBase
         {
             var matching = allSessions.Where(s =>
             {
-                var h = s.StartTimeUtc.ToLocalTime().Hour;
+                var h = tz != TimeSpan.Zero ? s.StartTimeUtc.Add(tz).Hour : s.StartTimeUtc.ToLocalTime().Hour;
                 return w.EndHour <= 24 ? (h >= w.StartHour && h < w.EndHour) : (h >= 21 || h < 5);
             }).ToList();
 
@@ -518,8 +531,8 @@ public class DashboardAnalyticsController : ControllerBase
 
         var monthStart = new DateTime(today.Year, today.Month, 1);
         var activeDaysMonth = allSessions
-            .Where(s => s.StartTimeUtc.Date >= monthStart && s.StartTimeUtc.Date <= today)
-            .Select(s => s.StartTimeUtc.Date)
+            .Where(s => s.StartTimeUtc.Add(tz).Date >= monthStart && s.StartTimeUtc.Add(tz).Date <= today)
+            .Select(s => s.StartTimeUtc.Add(tz).Date)
             .Distinct()
             .Count();
         var elapsedMonthDays = today.Day;
@@ -531,7 +544,7 @@ public class DashboardAnalyticsController : ControllerBase
             : Math.Round(((globalAvgFocus / 5.0) * 65.0) + (monthConsistencyRatio * 35.0), 1);
 
         var lastStudiedByTopic = allSessions
-            .SelectMany(s => s.SessionTopics.Select(st => (st.TopicId, Date: s.StartTimeUtc.Date)))
+            .SelectMany(s => s.SessionTopics.Select(st => (st.TopicId, Date: s.StartTimeUtc.Add(tz).Date)))
             .GroupBy(x => x.TopicId)
             .ToDictionary(g => g.Key, g => g.Max(x => x.Date));
 
@@ -589,10 +602,11 @@ public class DashboardAnalyticsController : ControllerBase
     [HttpGet("goals")]
     public async Task<ActionResult<List<LearningGoalDto>>> GetGoals()
     {
-        var today = DateTime.UtcNow.Date;
+        var tz = GetClientTzOffset();
+        var today = DateTime.UtcNow.Add(tz).Date;
         var sessions = await _db.StudySessions.AsNoTracking().ToListAsync();
         var topics = await _intelligence.GetTopicSummariesAsync(includeArchived: false);
-        return Ok(await BuildGoalDtosAsync(today, sessions, topics));
+        return Ok(await BuildGoalDtosAsync(today, tz, sessions, topics));
     }
 
     [HttpPost("goals")]
@@ -653,16 +667,17 @@ public class DashboardAnalyticsController : ControllerBase
     }
 
     private async Task<List<LearningGoalDto>> BuildGoalDtosAsync(
-        DateTime todayUtc,
+        DateTime localToday,
+        TimeSpan tz,
         List<StudySession> sessions,
         List<TopicSummaryDto> topics)
     {
-        var weekStart = GetStartOfWeek(todayUtc);
-        var monthStart = new DateTime(todayUtc.Year, todayUtc.Month, 1);
+        var weekStart = GetStartOfWeek(localToday);
+        var monthStart = new DateTime(localToday.Year, localToday.Month, 1);
 
-        var todayMins = sessions.Where(s => s.StartTimeUtc.Date == todayUtc).Sum(s => s.DurationMinutes);
-        var weekMins = sessions.Where(s => s.StartTimeUtc.Date >= weekStart).Sum(s => s.DurationMinutes);
-        var monthMins = sessions.Where(s => s.StartTimeUtc.Date >= monthStart).Sum(s => s.DurationMinutes);
+        var todayMins = sessions.Where(s => s.StartTimeUtc.Add(tz).Date == localToday).Sum(s => s.DurationMinutes);
+        var weekMins = sessions.Where(s => s.StartTimeUtc.Add(tz).Date >= weekStart).Sum(s => s.DurationMinutes);
+        var monthMins = sessions.Where(s => s.StartTimeUtc.Add(tz).Date >= monthStart).Sum(s => s.DurationMinutes);
         var masteredCount = topics.Count(t => t.Status == TopicStatus.Mastered);
 
         var goals = await _db.LearningGoals.AsNoTracking().OrderBy(g => g.Id).ToListAsync();
@@ -727,7 +742,7 @@ public class DashboardAnalyticsController : ControllerBase
         return date.AddDays(-diff).Date;
     }
 
-    private static (int CurrentStreak, int LongestStreak) CalculateStreaks(IEnumerable<DateTime> sessionDates)
+    private static (int CurrentStreak, int LongestStreak) CalculateStreaks(IEnumerable<DateTime> sessionDates, DateTime? referenceToday = null)
     {
         var dates = sessionDates.Select(d => d.Date).Distinct().OrderBy(d => d).ToList();
         if (dates.Count == 0) return (0, 0);
@@ -747,7 +762,7 @@ public class DashboardAnalyticsController : ControllerBase
             }
         }
 
-        var today = DateTime.UtcNow.Date;
+        var today = (referenceToday ?? DateTime.UtcNow).Date;
         var dateSet = dates.ToHashSet();
         var cursor = dateSet.Contains(today) ? today : dateSet.Contains(today.AddDays(-1)) ? today.AddDays(-1) : DateTime.MinValue;
         var current = 0;

@@ -114,6 +114,37 @@ public class HierarchyController : ControllerBase
     [HttpGet("technologies")]
     public async Task<ActionResult<List<TechnologyDto>>> GetTechnologies([FromQuery] int? sectorId = null)
     {
+        // Self-heal blank workspaces created with 0 starter technologies so Topic creation is never blocked
+        if (!sectorId.HasValue && !await _db.Technologies.AnyAsync())
+        {
+            var defaultSector = await _db.Sectors.OrderBy(s => s.DisplayOrder).FirstOrDefaultAsync();
+            if (defaultSector == null)
+            {
+                defaultSector = new Sector
+                {
+                    Name = "Core Skills",
+                    Slug = "core-skills",
+                    Description = "Your primary learning domain.",
+                    ColorHex = "#5df0a8",
+                    IconName = "Layers",
+                    DisplayOrder = 1
+                };
+                _db.Sectors.Add(defaultSector);
+                await _db.SaveChangesAsync();
+            }
+
+            _db.Technologies.Add(new Technology
+            {
+                SectorId = defaultSector.Id,
+                Name = "General",
+                Slug = "general",
+                Category = "Core",
+                ColorHex = defaultSector.ColorHex,
+                DisplayOrder = 1
+            });
+            await _db.SaveChangesAsync();
+        }
+
         var query = _db.Technologies
             .AsNoTracking()
             .Include(t => t.Sector)

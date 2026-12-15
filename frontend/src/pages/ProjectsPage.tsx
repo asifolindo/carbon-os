@@ -293,11 +293,27 @@ export const ProjectsPage: React.FC = () => {
 
   const moveTask = async (taskId: number, nextStatus: KanbanTaskStatus) => {
     if (!activeProject) return;
+    const prevProjects = projects;
+
+    // 0ms optimistic Kanban move so cloud latency never stalls drag/click workflow
+    setProjects((prev) =>
+      prev.map((p) => {
+        if (p.id !== activeProject.id) return p;
+        const nextTasks = p.tasks.map((t) =>
+          t.id === taskId ? { ...t, kanbanStatus: nextStatus } : t
+        );
+        const doneCount = nextTasks.filter((t) => t.kanbanStatus === 'Done').length;
+        const pct = nextTasks.length > 0 ? Math.round((doneCount * 100) / nextTasks.length) : p.progressPercent;
+        return { ...p, tasks: nextTasks, progressPercent: pct };
+      })
+    );
+
     try {
       const updated = await api.updateProjectTaskStatus(activeProject.id, taskId, nextStatus);
       setProjects((prev) => prev.map((p) => (p.id === updated.id ? updated : p)));
-      await refreshCoreData();
+      void refreshCoreData();
     } catch (err: any) {
+      setProjects(prevProjects);
       notify(err.message, 'error');
     }
   };
