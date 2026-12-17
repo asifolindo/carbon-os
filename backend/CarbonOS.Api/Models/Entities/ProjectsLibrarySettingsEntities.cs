@@ -276,7 +276,7 @@ public class UserSettings : ITenantEntity
     public int UserId { get; set; }
 
     [MaxLength(20)]
-    public string ThemeMode { get; set; } = "dark";
+    public string ThemeMode { get; set; } = "light";
 
     [MaxLength(20)]
     public string AccentColor { get; set; } = "#5df0a8";

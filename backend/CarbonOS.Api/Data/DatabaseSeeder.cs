@@ -27,7 +27,7 @@ public static class DatabaseSeeder
         {
             db.UserSettings.Add(new UserSettings
             {
-                ThemeMode = "dark",
+                ThemeMode = "light",
                 AccentColor = "#5df0a8",
                 DailyStudyTargetMinutes = 120,
                 WeeklyStudyTargetMinutes = 720,

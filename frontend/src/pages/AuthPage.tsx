@@ -185,7 +185,7 @@ export const AuthPage: React.FC = () => {
                           borderRadius: 12,
                           textAlign: 'left',
                           cursor: 'pointer',
-                          background: active ? 'rgba(93, 240, 168, 0.12)' : 'rgba(255,255,255,0.03)',
+                          background: active ? 'var(--accent-soft)' : 'var(--bg-input)',
                           border: `1px solid ${active ? 'var(--accent)' : 'var(--line)'}`,
                           color: 'var(--ink)',
                         }}

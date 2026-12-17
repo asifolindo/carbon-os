@@ -8,11 +8,13 @@ import {
   LayoutGrid,
   LogOut,
   Menu,
+  Moon,
   Pause,
   Play,
   RotateCcw,
   Search,
   Settings,
+  Sun,
   Timer,
   X,
 } from 'lucide-react';
@@ -53,6 +55,7 @@ export const AppShell: React.FC = () => {
     logout,
     pauseTimerInstant,
     resumeTimerInstant,
+    applySettingsLocally,
   } = useApp();
 
   useAscendMotion(Boolean(settings?.reducedMotion));
@@ -118,6 +121,23 @@ export const AppShell: React.FC = () => {
     } else if (timerState.status === 'Paused' || timerState.status === 'BreakPaused') {
       void resumeTimerInstant();
     }
+  };
+
+  const isLightTheme = (settings?.themeMode || 'light') === 'light';
+  const handleToggleDayNight = () => {
+    const nextTheme = isLightTheme ? 'dark' : 'light';
+    if (!settings) {
+      document.documentElement.setAttribute('data-theme', nextTheme);
+      return;
+    }
+    const optimistic = { ...settings, themeMode: nextTheme as 'light' | 'dark' };
+    applySettingsLocally(optimistic);
+    void api
+      .updateSettings({
+        ...optimistic,
+        revisionIntervalsDays: settings.revisionIntervalsDays,
+      })
+      .catch(() => {});
   };
 
   return (
@@ -283,6 +303,16 @@ export const AppShell: React.FC = () => {
                   <span>Install</span>
                 </button>
               )}
+
+              <button
+                type="button"
+                className="icon-pill"
+                onClick={handleToggleDayNight}
+                aria-label={isLightTheme ? 'Switch to Dark Mode' : 'Switch to Daylight Mode'}
+                title={isLightTheme ? 'Switch to Dark Mode' : 'Switch to Daylight Mode'}
+              >
+                {isLightTheme ? <Moon size={15} /> : <Sun size={15} />}
+              </button>
 
               <NavLink
                 to="/settings"

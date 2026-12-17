@@ -88,14 +88,41 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const applyDomTheme = useCallback((s: UserSettingsDto) => {
     const root = document.documentElement;
-    root.setAttribute('data-theme', s.themeMode || 'dark');
+    const mode = s.themeMode || 'light';
+    root.setAttribute('data-theme', mode);
     root.setAttribute('data-reduced-motion', String(Boolean(s.reducedMotion)));
     root.setAttribute('data-compact', String(Boolean(s.compactMode)));
+
+    const metaTheme = document.querySelector('meta[name="theme-color"]');
+    if (metaTheme) {
+      metaTheme.setAttribute('content', mode === 'light' ? '#f3f6fb' : '#04060f');
+    }
+
     if (s.accentColor) {
-      root.style.setProperty('--accent', s.accentColor);
-      root.style.setProperty('--accent-strong', s.accentColor);
-      root.style.setProperty('--accent-soft', `${s.accentColor}22`);
-      root.style.setProperty('--accent-border', `${s.accentColor}5c`);
+      const hex = s.accentColor.toLowerCase();
+      // Map pastel dark-theme accents to crisp WCAG-legible jewel tones in Daylight mode
+      const lightAccentMap: Record<string, [string, string]> = {
+        '#5df0a8': ['#0f766e', '#0d9488'],
+        '#38bdf8': ['#0284c7', '#0369a1'],
+        '#a78bfa': ['#7c3aed', '#6d28d9'],
+        '#fbbf24': ['#d97706', '#b45309'],
+        '#fb7185': ['#e11d48', '#be123c'],
+      };
+
+      if (mode === 'light' && lightAccentMap[hex]) {
+        const [primary, secondary] = lightAccentMap[hex];
+        root.style.setProperty('--accent', primary);
+        root.style.setProperty('--accent-2', secondary);
+        root.style.setProperty('--accent-strong', secondary);
+        root.style.setProperty('--accent-soft', `${primary}1a`);
+        root.style.setProperty('--accent-border', `${primary}45`);
+      } else {
+        root.style.setProperty('--accent', s.accentColor);
+        root.style.setProperty('--accent-2', s.accentColor);
+        root.style.setProperty('--accent-strong', s.accentColor);
+        root.style.setProperty('--accent-soft', `${s.accentColor}22`);
+        root.style.setProperty('--accent-border', `${s.accentColor}5c`);
+      }
     }
   }, []);
 
@@ -130,8 +157,28 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         api.getNotifications(),
         api.getTimerState(),
       ]);
-      setSettings(s);
-      applyDomTheme(s);
+      let effectiveSettings = s;
+      // One-time upgrade so existing workspaces move to the new Daylight default automatically
+      try {
+        const migratedKey = 'carbon_daylight_default_v2';
+        if (!localStorage.getItem(migratedKey)) {
+          localStorage.setItem(migratedKey, '1');
+          if (s.themeMode === 'dark') {
+            effectiveSettings = { ...s, themeMode: 'light' };
+            void api
+              .updateSettings({
+                ...effectiveSettings,
+                revisionIntervalsDays: s.revisionIntervalsDays,
+              })
+              .catch(() => {});
+          }
+        }
+      } catch {
+        // ignore storage errors
+      }
+
+      setSettings(effectiveSettings);
+      applyDomTheme(effectiveSettings);
       setSectors(sec);
       setTechnologies(tech);
       setTopics(top);

@@ -60,42 +60,53 @@
 }
 
 [data-theme='light'] {
-  --bg: #f4f7fc;
-  --bg-2: #eaf0fa;
-  --bg-void: #f4f7fc;
-  --bg-deep: #eaf0fa;
+  --bg: #f3f6fb;
+  --bg-2: #e7eef7;
+  --bg-void: #f3f6fb;
+  --bg-deep: #e7eef7;
 
-  --ink: #0b1224;
+  --ink: #0c1322;
   --muted: #475569;
   --muted-2: #64748b;
-  --text-primary: #0b1224;
+  --text-primary: #0c1322;
   --text-muted: #475569;
   --text-subtle: #64748b;
 
   --line: rgba(15, 23, 42, 0.09);
-  --line-strong: rgba(15, 23, 42, 0.18);
+  --line-strong: rgba(15, 23, 42, 0.17);
   --border-glass: rgba(15, 23, 42, 0.09);
-  --border-glass-bright: rgba(15, 23, 42, 0.18);
+  --border-glass-bright: rgba(15, 23, 42, 0.17);
 
-  --accent: #059669;
-  --accent-2: #047857;
-  --accent-strong: #047857;
+  --accent: #0f766e;
+  --accent-2: #0d9488;
+  --accent-strong: #0f766e;
   --accent-ink: #ffffff;
   --accent-on: #ffffff;
-  --accent-soft: rgba(5, 150, 105, 0.1);
-  --accent-border: rgba(5, 150, 105, 0.28);
+  --accent-soft: rgba(15, 118, 110, 0.1);
+  --accent-border: rgba(15, 118, 110, 0.28);
 
-  --glass: rgba(255, 255, 255, 0.78);
-  --glass-2: rgba(255, 255, 255, 0.92);
-  --bg-surface: rgba(255, 255, 255, 0.78);
-  --bg-surface-hover: rgba(255, 255, 255, 0.95);
-  --bg-surface-elevated: #ffffff;
+  --status-not-started: #475569;
+  --status-learning: #0284c7;
+  --status-needs-practice: #b45309;
+  --status-revision-due: #7e22ce;
+  --status-mastered: #047857;
+  --status-have-problems: #be123c;
+
+  --danger: #dc2626;
+  --warning: #d97706;
+  --info: #0284c7;
+
+  --glass: rgba(255, 255, 255, 0.68);
+  --glass-2: rgba(255, 255, 255, 0.84);
+  --bg-surface: rgba(255, 255, 255, 0.68);
+  --bg-surface-hover: rgba(255, 255, 255, 0.88);
+  --bg-surface-elevated: rgba(255, 255, 255, 0.95);
   --bg-surface-solid: #ffffff;
-  --bg-input: rgba(248, 250, 253, 0.92);
+  --bg-input: rgba(255, 255, 255, 0.88);
 
-  --shadow: 0 24px 60px -28px rgba(15, 23, 42, 0.14);
-  --shadow-card: 0 18px 46px -22px rgba(15, 23, 42, 0.11), inset 0 1px 0 rgba(255, 255, 255, 0.95);
-  --shadow-elevated: 0 32px 72px -22px rgba(15, 23, 42, 0.2);
+  --shadow: 0 24px 60px -28px rgba(15, 23, 42, 0.13);
+  --shadow-card: 0 18px 46px -22px rgba(15, 23, 42, 0.09), inset 0 1px 0 rgba(255, 255, 255, 0.92);
+  --shadow-elevated: 0 32px 72px -22px rgba(15, 23, 42, 0.18);
 }
 
 *,
@@ -1344,6 +1355,7 @@ textarea {
 
 .toast-item {
   background: rgba(8, 13, 28, 0.94);
+  color: #f3f6ff;
   backdrop-filter: blur(16px);
   border: 1px solid rgba(93, 240, 168, 0.36);
   border-radius: 999px;
@@ -1352,6 +1364,12 @@ textarea {
   font-size: 13px;
   font-weight: 500;
   max-width: 400px;
+}
+
+[data-theme='light'] .toast-item {
+  background: rgba(255, 255, 255, 0.96);
+  color: var(--ink);
+  border-color: var(--accent-border);
 }
 
 .toast-item.error {

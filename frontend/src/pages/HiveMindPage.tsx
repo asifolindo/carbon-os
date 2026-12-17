@@ -1044,7 +1044,7 @@ export const HiveMindPage: React.FC<{
                   fontWeight: 600,
                   cursor: 'pointer',
                   transition: 'all 0.18s ease',
-                  background: isActive ? `${tr.color}16` : 'rgba(7, 11, 24, 0.78)',
+                  background: isActive ? `${tr.color}18` : 'var(--bg-surface-elevated)',
                   backdropFilter: 'blur(12px)',
                   color: isActive ? 'var(--ink)' : 'var(--muted)',
                   border: `1px solid ${isActive ? tr.color : 'var(--line-strong)'}`,
@@ -1083,34 +1083,21 @@ export const HiveMindPage: React.FC<{
             bottom: 20,
             left: 22,
             width: 'min(365px, calc(100% - 44px))',
-            background: 'rgba(10, 14, 28, 0.88)',
+            background: 'var(--bg-surface-elevated)',
             backdropFilter: 'blur(16px)',
-            border: `1px solid ${activeTrack.color}38`,
+            border: '1px solid var(--line-strong)',
             borderRadius: 18,
             padding: '16px 18px',
-            boxShadow: '0 24px 50px -20px rgba(0, 0, 0, 0.8)',
+            boxShadow: 'var(--shadow)',
             zIndex: 12,
           }}
         >
           <div className="flex-between" style={{ gap: 8, marginBottom: 12 }}>
-            <span style={{ fontWeight: 700, fontSize: 13.5, color: '#f3f6ff' }}>
+            <span style={{ fontWeight: 700, fontSize: 13.5, color: 'var(--ink)' }}>
               {activeTrack.pillLabel}
             </span>
-            <span
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 5,
-                padding: '3px 9px',
-                borderRadius: 999,
-                fontSize: 11,
-                fontWeight: 600,
-                background: 'rgba(93, 240, 168, 0.13)',
-                color: '#5df0a8',
-                border: '1px solid rgba(93, 240, 168, 0.28)',
-              }}
-            >
-              <span style={{ width: 6, height: 6, borderRadius: '50%', background: '#5df0a8' }} />
+            <span className="badge status-Mastered">
+              <span style={{ width: 6, height: 6, borderRadius: '50%', background: 'currentColor' }} />
               {trackSummary.pct}% Mastered
             </span>
           </div>
@@ -1118,22 +1105,22 @@ export const HiveMindPage: React.FC<{
           <div className="flex-between" style={{ gap: 10 }}>
             <div style={{ display: 'flex', gap: 16 }}>
               <div>
-                <div style={{ fontFamily: 'var(--font-mono)', fontWeight: 800, fontSize: 14.5, color: '#f3f6ff' }}>
+                <div style={{ fontFamily: 'var(--font-mono)', fontWeight: 800, fontSize: 14.5, color: 'var(--ink)' }}>
                   {trackSummary.mastered}/{trackSummary.total}
                 </div>
-                <div style={{ fontSize: 10.5, color: '#9aa6c4' }}>Milestones</div>
+                <div style={{ fontSize: 10.5, color: 'var(--muted)' }}>Milestones</div>
               </div>
               <div>
-                <div style={{ fontFamily: 'var(--font-mono)', fontWeight: 800, fontSize: 14.5, color: '#f3f6ff' }}>
+                <div style={{ fontFamily: 'var(--font-mono)', fontWeight: 800, fontSize: 14.5, color: 'var(--ink)' }}>
                   {formatMinutes(trackSummary.loggedMinutes)}
                 </div>
-                <div style={{ fontSize: 10.5, color: '#9aa6c4' }}>Logged</div>
+                <div style={{ fontSize: 10.5, color: 'var(--muted)' }}>Logged</div>
               </div>
               <div>
-                <div style={{ fontFamily: 'var(--font-mono)', fontWeight: 800, fontSize: 14.5, color: '#f3f6ff' }}>
+                <div style={{ fontFamily: 'var(--font-mono)', fontWeight: 800, fontSize: 14.5, color: 'var(--ink)' }}>
                   {activeTrack.estimatedHours}h
                 </div>
-                <div style={{ fontSize: 10.5, color: '#9aa6c4' }}>Est. Track</div>
+                <div style={{ fontSize: 10.5, color: 'var(--muted)' }}>Est. Track</div>
               </div>
             </div>
 
@@ -1168,13 +1155,13 @@ export const HiveMindPage: React.FC<{
             style={{
               marginTop: 10,
               paddingTop: 9,
-              borderTop: '1px solid rgba(150, 175, 230, 0.1)',
+              borderTop: '1px solid var(--line)',
               fontSize: 11.5,
-              color: '#9aa6c4',
+              color: 'var(--muted)',
             }}
           >
             <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 215 }}>
-              Next: <strong style={{ color: '#e2e8f0' }}>{trackSummary.nextTopic?.name || 'Complete'}</strong>
+              Next: <strong style={{ color: 'var(--ink)' }}>{trackSummary.nextTopic?.name || 'Complete'}</strong>
             </span>
             {onSwitchToDirectory ? (
               <button
@@ -1183,7 +1170,7 @@ export const HiveMindPage: React.FC<{
                 style={{
                   background: 'none',
                   border: 'none',
-                  color: '#cbd5e1',
+                  color: 'var(--ink)',
                   textDecoration: 'underline',
                   textUnderlineOffset: 3,
                   fontSize: 11.5,
@@ -1205,7 +1192,7 @@ export const HiveMindPage: React.FC<{
             position: 'absolute',
             bottom: 20,
             right: 22,
-            background: 'rgba(8, 12, 26, 0.84)',
+            background: 'var(--bg-surface-elevated)',
             backdropFilter: 'blur(12px)',
             padding: '5px 8px',
             borderRadius: 999,

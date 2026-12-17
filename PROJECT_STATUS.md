@@ -18,6 +18,13 @@
   - Added [backend/Dockerfile](file:///d:/CARBON%20OS/backend/Dockerfile), [frontend/Dockerfile](file:///d:/CARBON%20OS/frontend/Dockerfile), [frontend/nginx.conf](file:///d:/CARBON%20OS/frontend/nginx.conf), [frontend/.env.example](file:///d:/CARBON%20OS/frontend/.env.example), and [DEPLOYMENT.md](file:///d:/CARBON%20OS/DEPLOYMENT.md).
 - [x] **8 Core Spaces & Cross-Module Features**:
   - `Home`, `Timer` (prompt-first), `Roadmap` (with Future Backlog), `Topics` (`shortest_path()` Hive Mind + `Have Problems` status & filter), `Analytics` (Codeforces-style heatmap & daily descending topic breakdown), `Notebook`, `Review`, and `Projects` (live GitHub Repo Sync & issue import).
+- [x] **Live Production Cloud Deployment**:
+  - Render Docker Backend + Neon Serverless PostgreSQL (`Npgsql` + UTC `DateTime` normalization + full tenant query filters) + Vercel SPA/PWA frontend.
+- [x] **Mobile 60fps UX & Zero-Latency Timer Overhaul**:
+  - Native mobile inertia scrolling, 5-tab floating mobile bottom dock, Pomodoro phase-transition confirmation modals + audio chime, floating cross-tab countdown widget, strict `00:00` countdown cap, and `0ms` optimistic pause/resume.
+- [x] **Daylight Studio Default Theme & Clear-Glass Hourglass Physics**:
+  - Architectural Daylight default theme (`data-theme="light"`, frosted translucent white glass surfaces, WCAG jewel-teal accents, 1-click top-bar Sun/Moon toggle).
+  - Pure clear borosilicate glass hourglass (`transmission: 0.98`, `IOR 1.515`, zero bloom/glitter) in a sunlit 3-pane studio window + negative-fill Fresnel reflection setup, brushed silver-aluminum & matte graphite frame, volume-conserving matte volcanic black-basalt sand physics (funnel drain, $g$-accelerated stream, 34° repose cone & avalanche), and scroll-driven 80+ curved 3D shard shatter & scroll-up time-reversal reassembly.
 
 ## Exact Commands to Start Locally
 ```powershell
