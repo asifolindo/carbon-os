@@ -155,6 +155,9 @@ export const DashboardPage: React.FC = () => {
             {data.appliedTopicsCount} applied in real code.
           </p>
 
+          {/* Dedicated Open Mobile 3D Hourglass Showcase Window (hidden on desktop, gives unobstructed portrait view on phones) */}
+          <div className="mobile-hourglass-stage" aria-hidden="true" />
+
           {/* Focused Next Topic Card + Primary Actions */}
           {data.recommendedNextTopic ? (
             <div

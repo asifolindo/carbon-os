@@ -474,6 +474,11 @@ textarea {
   );
 }
 
+.mobile-hourglass-stage,
+.mobile-auth-hourglass-stage {
+  display: none;
+}
+
 .hero-center {
   max-width: 820px;
   margin: auto;
@@ -1674,7 +1679,9 @@ textarea {
     -webkit-backdrop-filter: none !important;
   }
 
-  /* 60fps GPU Scroll Optimization: remove stacked per-card backdrop-blur during touch scroll */
+  /* 60fps GPU Scroll Optimization + Translucent Frosted Acrylic Surfaces:
+     No heavy per-card backdrop-blur, while 68%-74% translucency lets the 3D hourglass & shattering crystal
+     remain clearly visible gliding behind sections without sacrificing crisp text legibility! */
   .glass-card,
   .telemetry-panel,
   .hero-ribbon,
@@ -1684,13 +1691,96 @@ textarea {
     -webkit-backdrop-filter: none !important;
   }
 
-  .glass-card {
-    background: rgba(10, 16, 34, 0.9);
-    padding: 20px 18px;
+  .glass-card,
+  .telemetry-panel,
+  .cta-monolith {
+    background: rgba(10, 16, 34, 0.72);
+    padding: 18px 16px;
   }
 
-  [data-theme='light'] .glass-card {
-    background: rgba(255, 255, 255, 0.94);
+  .ribbon-cell {
+    background: rgba(8, 13, 28, 0.7);
+    padding: 14px 15px;
+  }
+
+  [data-theme='light'] .glass-card,
+  [data-theme='light'] .telemetry-panel,
+  [data-theme='light'] .cta-monolith {
+    background: rgba(255, 255, 255, 0.72);
+    border-color: rgba(15, 23, 42, 0.11);
+    box-shadow:
+      0 16px 38px -22px rgba(15, 23, 42, 0.12),
+      inset 0 1px 0 rgba(255, 255, 255, 0.92);
+  }
+
+  [data-theme='light'] .glass-card.accent-glow {
+    background:
+      radial-gradient(130% 130% at 0% 0%, rgba(15, 118, 110, 0.08), transparent 55%),
+      rgba(255, 255, 255, 0.76);
+    border-color: rgba(15, 118, 110, 0.28);
+  }
+
+  [data-theme='light'] .ribbon-cell {
+    background: rgba(255, 255, 255, 0.72);
+  }
+
+  [data-theme='light'] .kanban-column {
+    background: rgba(240, 245, 252, 0.66);
+  }
+
+  /* Soft daylight contrast halo on unboxed section headings/subtitles so dark glass shards passing behind stay crisp */
+  [data-theme='light'] .hero-display,
+  [data-theme='light'] .story-head h2,
+  [data-theme='light'] .showcase-copy h2,
+  [data-theme='light'] .page-title {
+    text-shadow:
+      0 2px 18px rgba(243, 246, 251, 0.96),
+      0 0 6px rgba(255, 255, 255, 0.94);
+  }
+
+  /* Keep background-clip gradient text (.mint-em) crisp without white text-shadow washout */
+  .mint-em {
+    text-shadow: none !important;
+  }
+
+  [data-theme='light'] .hero-lead,
+  [data-theme='light'] .story-head p,
+  [data-theme='light'] .showcase-copy p,
+  [data-theme='light'] .page-subtitle {
+    color: #334155;
+    font-weight: 500;
+    text-shadow:
+      0 1px 14px rgba(243, 246, 251, 0.98),
+      0 0 5px rgba(255, 255, 255, 0.96);
+  }
+
+  /* Dedicated unobstructed 3D Hourglass Showcase Windows on Mobile Home & Sign-In */
+  .mobile-hourglass-stage {
+    display: block;
+    width: 100%;
+    height: 258px;
+    pointer-events: none;
+  }
+
+  .hero-center > .glass-card {
+    margin-top: 8px !important;
+  }
+
+  .auth-stage-wrap {
+    justify-content: flex-start !important;
+    padding: 12px 16px 28px !important;
+  }
+
+  .mobile-auth-hourglass-stage {
+    display: block;
+    width: 100%;
+    height: 216px;
+    flex-shrink: 0;
+    pointer-events: none;
+  }
+
+  .auth-card {
+    padding: 22px 18px !important;
   }
 
   /* Prevent iOS Safari jarring viewport auto-zoom when tapping form inputs */
@@ -1796,15 +1886,21 @@ textarea {
 }
 
 @media (max-width: 560px) {
-  .grid-4,
-  .hero-ribbon {
+  .grid-4 {
     grid-template-columns: 1fr;
+  }
+  /* Compact 2x2 Bento Grid on phones instead of a 4-row tall wall blocking the 3D scene! */
+  .hero-ribbon {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .hero-ribbon .stat-value {
+    font-size: 22px !important;
   }
   .nav-host {
     padding: calc(8px + env(safe-area-inset-top, 0px)) 10px 0;
   }
   .ascend-nav {
-    height: 54px;
+    height: 52px;
     padding: 0 12px 0 16px;
     gap: 10px;
   }
@@ -1813,18 +1909,26 @@ textarea {
     letter-spacing: 0.14em;
   }
   .page-content {
-    padding: 20px 13px calc(96px + env(safe-area-inset-bottom, 0px));
+    padding: 18px 13px calc(96px + env(safe-area-inset-bottom, 0px));
   }
   .ascend-hero {
     min-height: auto;
-    padding: 36px 16px 32px;
-    gap: 32px;
+    padding: 20px 14px 24px;
+    gap: 18px;
+  }
+  .hero-display {
+    font-size: clamp(30px, 8.2vw, 38px);
+  }
+  .hero-lead {
+    margin-top: 10px;
+    font-size: 14px;
+    line-height: 1.48;
   }
   .hero-center {
     transform: none;
   }
   .story-section {
-    padding: 56px 16px;
+    padding: 46px 14px;
   }
   .hero-cta-row .btn {
     width: 100%;

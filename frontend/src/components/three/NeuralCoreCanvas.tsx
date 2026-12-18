@@ -46,6 +46,65 @@ const WORKSPACE_STOPS_S: Stop[] = [
   { p: 1.0, v: 0.97 },
 ];
 
+// Dedicated Mobile Portrait Choreography (<= 820px):
+// 1) Home Overview: jewel-proportioned 0.56x hourglass centered inside the open mobile hero showcase window at p=0,
+//    then weaving within the narrow portrait screen bounds as it shatters on scroll!
+const MOBILE_OVERVIEW_STOPS_X: Stop[] = [
+  { p: 0.0, v: 0.0 },
+  { p: 0.32, v: -0.36 },
+  { p: 0.68, v: 0.36 },
+  { p: 1.0, v: 0.0 },
+];
+const MOBILE_OVERVIEW_STOPS_Y: Stop[] = [
+  { p: 0.0, v: 0.27 },
+  { p: 0.32, v: 0.02 },
+  { p: 0.68, v: -0.06 },
+  { p: 1.0, v: 0.0 },
+];
+const MOBILE_OVERVIEW_STOPS_S: Stop[] = [
+  { p: 0.0, v: 0.47 },
+  { p: 0.32, v: 0.57 },
+  { p: 0.68, v: 0.56 },
+  { p: 1.0, v: 0.57 },
+];
+
+// 2) Mobile Auth Showcase: miniature 0.38x museum centerpiece perched cleanly in the open top showcase header above Sign-In!
+const MOBILE_AUTH_STOPS_X: Stop[] = [
+  { p: 0.0, v: 0.0 },
+  { p: 0.5, v: -0.22 },
+  { p: 1.0, v: 0.18 },
+];
+const MOBILE_AUTH_STOPS_Y: Stop[] = [
+  { p: 0.0, v: 1.88 },
+  { p: 0.5, v: 0.45 },
+  { p: 1.0, v: 0.1 },
+];
+const MOBILE_AUTH_STOPS_S: Stop[] = [
+  { p: 0.0, v: 0.38 },
+  { p: 0.5, v: 0.52 },
+  { p: 1.0, v: 0.54 },
+];
+
+// 3) Mobile Inner Workspace Tabs (Timer, Roadmap, Topics, Review, etc.): compact 0.46x hourglass framed below page subtitle & behind translucent cards
+const MOBILE_WORKSPACE_STOPS_X: Stop[] = [
+  { p: 0.0, v: 0.56 },
+  { p: 0.48, v: -0.38 },
+  { p: 0.88, v: 0.38 },
+  { p: 1.0, v: 0.16 },
+];
+const MOBILE_WORKSPACE_STOPS_Y: Stop[] = [
+  { p: 0.0, v: 0.42 },
+  { p: 0.48, v: 0.04 },
+  { p: 0.88, v: -0.06 },
+  { p: 1.0, v: 0.02 },
+];
+const MOBILE_WORKSPACE_STOPS_S: Stop[] = [
+  { p: 0.0, v: 0.46 },
+  { p: 0.48, v: 0.54 },
+  { p: 0.88, v: 0.54 },
+  { p: 1.0, v: 0.56 },
+];
+
 function clamp(v: number, lo: number, hi: number): number {
   return Math.max(lo, Math.min(hi, v));
 }
@@ -775,9 +834,11 @@ function buildFracturedHourglassCrystal(
     radialXZ.divideScalar(rLen);
 
     const distFromWaist = Math.abs(centroid.y) / GLASS_HALF_H;
-    const lateralMag = 2.6 + rng() * 3.9 + (1 - distFromWaist) * 1.1;
-    const vertMag = centroid.y * (1.1 + rng() * 0.85) + (rng() - 0.52) * 1.3;
-    const depthMag = radialXZ.y * (2.0 + rng() * 2.4) + (rng() - 0.45) * 1.6;
+    // Keep broken shards tighter inside narrow mobile portrait frustums so they remain richly visible on screen
+    const mobileSpreadScale = isMobile ? 0.66 : 1.0;
+    const lateralMag = (2.6 + rng() * 3.9 + (1 - distFromWaist) * 1.1) * mobileSpreadScale;
+    const vertMag = (centroid.y * (1.1 + rng() * 0.85) + (rng() - 0.52) * 1.3) * (isMobile ? 0.82 : 1.0);
+    const depthMag = (radialXZ.y * (2.0 + rng() * 2.4) + (rng() - 0.45) * 1.6) * mobileSpreadScale;
 
     shards.push({
       mesh,
@@ -898,14 +959,20 @@ function buildDynamicSandGeometries(fillProgress: number, segs: number) {
   return { upperGeo, lowerGeo, state: st };
 }
 
-export const NeuralCoreCanvas: React.FC = () => {
+export interface NeuralCoreCanvasProps {
+  variant?: 'app' | 'auth';
+}
+
+export const NeuralCoreCanvas: React.FC<NeuralCoreCanvasProps> = ({ variant = 'app' }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const location = useLocation();
   const isOverviewRef = useRef(location.pathname === '/');
+  const isAuthRef = useRef(variant === 'auth');
 
   useEffect(() => {
     isOverviewRef.current = location.pathname === '/';
-  }, [location.pathname]);
+    isAuthRef.current = variant === 'auth';
+  }, [location.pathname, variant]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -932,7 +999,7 @@ export const NeuralCoreCanvas: React.FC = () => {
     });
 
     const { w: initW, h: initH } = getSize();
-    const maxDpr = isMobileGpu ? 1.3 : 2;
+    const maxDpr = isMobileGpu ? 1.35 : 2;
     const dpr = Math.min(window.devicePixelRatio || 1, maxDpr);
     renderer.setPixelRatio(dpr);
     renderer.setSize(initW, initH);
@@ -941,8 +1008,8 @@ export const NeuralCoreCanvas: React.FC = () => {
     renderer.toneMapping = THREE.NeutralToneMapping;
     renderer.toneMappingExposure = 1.04;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
-    // Full-DPI Retina screen-space refraction target so sand & rear pillar refract razor-sharp through glass!
-    (renderer as any).transmissionResolutionScale = isMobileGpu ? 0.75 : 1.0;
+    // Fast 0.55x FBO refraction on mobile GPUs (~10x fewer pixels than desktop Retina) delivers real optical glass at 60fps!
+    (renderer as any).transmissionResolutionScale = isMobileGpu ? 0.55 : 1.0;
 
     // High-resolution soft shadow mapping for authentic plinth/pillar/funnel self-shadowing
     renderer.shadowMap.enabled = true;
@@ -1004,16 +1071,14 @@ export const NeuralCoreCanvas: React.FC = () => {
       uLowerSandWallY: { value: -1.32 },
     };
 
-    // A1. Seamless Hero Blown Borosilicate 3.3 Optical Crystal (Schott Duran IOR 1.517 + Abbe Chromatic Dispersion)
+    // A1. Seamless Hero Blown Borosilicate 3.3 Optical Crystal (Real optical transmission enabled on both Desktop & Mobile!)
     const heroOuterGlassMat = new THREE.MeshPhysicalMaterial({
       color: new THREE.Color(0xffffff),
       metalness: 0.0,
       roughness: 0.007,
-      transmission: isMobileGpu ? 0.0 : 1.0,
-      transparent: isMobileGpu,
-      opacity: isMobileGpu ? 0.22 : 1.0,
+      transmission: 1.0,
       ior: 1.517,
-      dispersion: isMobileGpu ? 0.0 : 0.42,
+      dispersion: isMobileGpu ? 0.18 : 0.42,
       thickness: 0.64,
       thicknessMap: glassThicknessTex,
       attenuationColor: new THREE.Color(0xd7ebe5),
@@ -1130,11 +1195,9 @@ export const NeuralCoreCanvas: React.FC = () => {
       color: new THREE.Color(0xf7fbfa),
       metalness: 0.0,
       roughness: 0.012,
-      transmission: isMobileGpu ? 0.0 : 0.95,
-      transparent: isMobileGpu,
-      opacity: isMobileGpu ? 0.34 : 1.0,
+      transmission: 0.95,
       ior: 1.522,
-      dispersion: isMobileGpu ? 0.0 : 0.52,
+      dispersion: isMobileGpu ? 0.2 : 0.52,
       thickness: 0.28,
       attenuationColor: new THREE.Color(0x9ec4bc),
       attenuationDistance: 0.95,
@@ -1644,12 +1707,14 @@ export const NeuralCoreCanvas: React.FC = () => {
       const ribbonSwirl = Math.sin(angle * 3.0 + (inUpper ? 0.7 : -0.8)) * 0.42;
       const burstAngle = angle + ribbonSwirl + (rng() - 0.5) * 0.28;
       const fineDrag = 0.55 + Math.pow(rng(), 1.35) * 1.15; // Fine dust trails heavier grains!
-      const spread = (1.75 + relR * 2.4 + Math.sin(angle * 2.0) * 0.55) * fineDrag * 1.42;
+      const mobSandScale = isMobileGpu ? 0.68 : 1.0;
+      const spread = (1.75 + relR * 2.4 + Math.sin(angle * 2.0) * 0.55) * fineDrag * 1.42 * mobSandScale;
 
       gScatterX[i] = Math.cos(burstAngle) * spread * 1.28;
       gScatterY[i] =
         ((inUpper ? 0.65 : -0.62) + (relY - 0.5) * 1.85 + Math.cos(angle * 3.0) * 0.45) *
-        fineDrag;
+        fineDrag *
+        (isMobileGpu ? 0.8 : 1.0);
       gScatterZ[i] = Math.sin(burstAngle) * spread * 1.05;
 
       gGravX[i] = -Math.sin(burstAngle) * 0.85 + (rng() - 0.5) * 0.35;
@@ -1778,13 +1843,46 @@ export const NeuralCoreCanvas: React.FC = () => {
     };
     window.addEventListener('pointermove', onPointerMove, { passive: true });
 
+    const pickTrajectory = (w: number, overview: boolean, auth: boolean) => {
+      if (w <= 820) {
+        if (auth) {
+          return {
+            sx: MOBILE_AUTH_STOPS_X,
+            sy: MOBILE_AUTH_STOPS_Y,
+            ss: MOBILE_AUTH_STOPS_S,
+            lateralMult: 1.0,
+          };
+        }
+        if (overview) {
+          return {
+            sx: MOBILE_OVERVIEW_STOPS_X,
+            sy: MOBILE_OVERVIEW_STOPS_Y,
+            ss: MOBILE_OVERVIEW_STOPS_S,
+            lateralMult: clamp(w / 410, 0.78, 1.08),
+          };
+        }
+        return {
+          sx: MOBILE_WORKSPACE_STOPS_X,
+          sy: MOBILE_WORKSPACE_STOPS_Y,
+          ss: MOBILE_WORKSPACE_STOPS_S,
+          lateralMult: clamp(w / 410, 0.78, 1.08),
+        };
+      }
+      return {
+        sx: overview ? OVERVIEW_STOPS_X : WORKSPACE_STOPS_X,
+        sy: overview ? OVERVIEW_STOPS_Y : WORKSPACE_STOPS_Y,
+        ss: overview ? OVERVIEW_STOPS_S : WORKSPACE_STOPS_S,
+        lateralMult: clamp(w / 1320, 0.62, 1.02),
+      };
+    };
+
     let curP = 0;
     let prevP = 0;
     let scrollVelocity = 0;
-    const initOverview = isOverviewRef.current;
-    let curX = (initOverview ? OVERVIEW_STOPS_X : WORKSPACE_STOPS_X)[0].v;
-    let curY = (initOverview ? OVERVIEW_STOPS_Y : WORKSPACE_STOPS_Y)[0].v;
-    let curS = (initOverview ? OVERVIEW_STOPS_S : WORKSPACE_STOPS_S)[0].v;
+    const initTraj = pickTrajectory(initW, isOverviewRef.current, isAuthRef.current);
+    let curX = initTraj.sx[0].v * initTraj.lateralMult;
+    let curY = initTraj.sy[0].v;
+    let curS = initTraj.ss[0].v;
     let clockTime = 0;
     let orbitSpin = 0;
 
@@ -1875,15 +1973,14 @@ export const NeuralCoreCanvas: React.FC = () => {
       curMouseX += (targetMouseX - curMouseX) * Math.min(1, dt * 4.5);
       curMouseY += (targetMouseY - curMouseY) * Math.min(1, dt * 4.5);
 
-      const isOverview = isOverviewRef.current;
-      const stopsX = isOverview ? OVERVIEW_STOPS_X : WORKSPACE_STOPS_X;
-      const stopsY = isOverview ? OVERVIEW_STOPS_Y : WORKSPACE_STOPS_Y;
-      const stopsS = isOverview ? OVERVIEW_STOPS_S : WORKSPACE_STOPS_S;
-
-      const sideScale = clamp(window.innerWidth / 1320, 0.45, 1.02);
-      const targetX = sample(stopsX, curP) * sideScale;
-      const targetY = sample(stopsY, curP);
-      const targetS = sample(stopsS, curP);
+      const traj = pickTrajectory(
+        window.innerWidth || 1440,
+        isOverviewRef.current,
+        isAuthRef.current
+      );
+      const targetX = sample(traj.sx, curP) * traj.lateralMult;
+      const targetY = sample(traj.sy, curP);
+      const targetS = sample(traj.ss, curP);
 
       const dampK = reduced ? 1 : Math.min(1, dt * 4.0);
       curX += (targetX - curX) * dampK;

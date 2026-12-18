@@ -73,10 +73,10 @@ export const AuthPage: React.FC = () => {
 
   return (
     <>
-      <NeuralCoreCanvas />
+      <NeuralCoreCanvas variant="auth" />
 
       <div
-        className="app-stage"
+        className="app-stage auth-stage-wrap"
         style={{
           minHeight: '100vh',
           alignItems: 'center',
@@ -84,8 +84,10 @@ export const AuthPage: React.FC = () => {
           padding: '32px 20px',
         }}
       >
+        <div className="mobile-auth-hourglass-stage" aria-hidden="true" />
+
         <div
-          className="glass-card"
+          className="glass-card auth-card"
           style={{
             width: '100%',
             maxWidth: mode === 'register' ? 540 : 440,
@@ -227,10 +229,16 @@ export const AuthPage: React.FC = () => {
               className="btn"
               disabled={submitting}
               onClick={handleTryDemo}
-              style={{ width: '100%' }}
+              style={{
+                width: '100%',
+                whiteSpace: 'normal',
+                textAlign: 'center',
+                lineHeight: 1.35,
+                padding: '11px 14px',
+              }}
             >
-              <Sparkles size={15} style={{ color: 'var(--accent)' }} />
-              Try Interactive Demo Workspace (No Sign-Up Needed)
+              <Sparkles size={15} style={{ color: 'var(--accent)', flexShrink: 0 }} />
+              <span>Try Interactive Demo (No Sign-Up)</span>
             </button>
           </div>
         </div>
